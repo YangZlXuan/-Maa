@@ -1,0 +1,136 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["MaaFw==6.0.0"]
+# ///
+"""从《杖剑传说》家园运行 uv run check_mumu.py。加 --click 可打开日常任务再返回。"""
+
+import argparse
+import socket
+import subprocess
+import time
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+
+from maa.controller import AdbController
+from maa.define import LoggingLevelEnum, MaaAdbInputMethodEnum, MaaAdbScreencapMethodEnum
+from maa.pipeline import JTemplateMatch
+from maa.resource import Resource
+from maa.tasker import Tasker
+
+
+ADB = Path(r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
+DEVICE = "127.0.0.1:16384"
+DEFAULT_ADDRESS = ("127.0.0.1", 17635)
+RESOURCE = Path(__file__).parent / "resource"
+
+
+@contextmanager
+def single_input():
+    """会点击游戏的旧命令行入口也占用单开端口，防止与助手同时操作 0 号。"""
+    with socket.socket() as sock:
+        try:
+            sock.bind(DEFAULT_ADDRESS)
+        except OSError as exc:
+            raise SystemExit("0 号控制端口已占用，请在现有助手中操作。") from exc
+        yield
+
+# 当前 MuMu 的原始分辨率是 540×960。范围为左上角坐标和宽高。
+REGIONS = {
+    "home": (215, 855, 105, 105),
+    "menu": (456, 726, 84, 56),
+    "tasks": (25, 469, 245, 111),
+    "back": (0, 866, 120, 94),
+    "daily": (0, 0, 184, 78),
+    "claim": (350, 84, 163, 781),
+    "go": (350, 84, 163, 781),
+}
+
+
+def capture(controller):
+    try:
+        focus = subprocess.check_output(
+            [ADB, "-s", DEVICE, "shell", "dumpsys window | grep mCurrentFocus"],
+            encoding="utf-8", timeout=5,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise ConnectionError(f"ADB 无法读取 {DEVICE} 前台状态。") from exc
+    if " com.leiting.zjcs/" not in focus:
+        raise SystemExit("当前安卓前台应用不是《杖剑传说》，已停止。")
+    job = controller.post_screencap().wait()
+    if not job.succeeded:
+        raise ConnectionError("MuMu 截图失败，请检查本地 ADB 连接。")
+    frame = job.get()
+    if frame is None:
+        raise ConnectionError("MuMu 未返回截图。")
+    if frame.shape[:2] != (960, 540):
+        raise SystemExit("模板仅适用于 540×960 竖屏，未继续操作。")
+    return frame
+
+
+def recognize(tasker, frame, name, roi=None, threshold=0.93):
+    params = JTemplateMatch(template=[f"{name}.png"], roi=roi or REGIONS[name], threshold=[threshold])
+    job = tasker.post_recognition("TemplateMatch", params, frame).wait()
+    if not job.succeeded:
+        raise SystemExit(f"执行 {name} 模板匹配失败。")
+    return job.get().nodes[0].recognition
+
+
+def connect():
+    Tasker.set_stdout_level(LoggingLevelEnum.Error)
+    Tasker.set_save_on_error(False)
+    controller = AdbController(ADB, DEVICE, MaaAdbScreencapMethodEnum.Encode, MaaAdbInputMethodEnum.AdbShell)
+    if not controller.post_connection().wait().succeeded:
+        raise ConnectionError(f"连接 {DEVICE} 失败，请检查 MuMu 实例和本地 ADB。")
+    if not controller.set_screenshot_use_raw_size(True):
+        raise SystemExit("无法启用原始尺寸截图。")
+    resource = Resource()
+    tasker = Tasker()
+    if not resource.post_bundle(RESOURCE).wait().succeeded or not tasker.bind(resource, controller):
+        raise SystemExit("无法加载识别素材或绑定控制器。")
+    return tasker
+
+
+def click(tasker, box, delay=1.25):
+    if not tasker.controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
+        raise ConnectionError("向 MuMu 发送点击失败。")
+    time.sleep(delay)  # 等待界面过渡动画结束
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--click", action="store_true", help="打开日常任务并原路返回，不领取奖励")
+    args = parser.parse_args()
+    with single_input() if args.click else nullcontext():
+        check_home(args.click)
+
+
+def check_home(allow_click):
+    tasker = connect()
+
+    # 先在同一帧确认页面和目标。领取、前往只计数，不作为点击目标。
+    steps = [
+        ("家园", "home", "menu"),
+        ("菜单", "back", "tasks"),
+        ("日常任务", "daily", "back"),
+        ("菜单", "tasks", "back"),
+        ("家园", "home", "menu"),
+    ]
+    for index, (page, marker, target) in enumerate(steps):
+        frame = capture(tasker.controller)
+        if not recognize(tasker, frame, marker).hit:
+            raise SystemExit(f"未识别到预期页面「{page}」，已停止。请从家园开始。")
+        box = recognize(tasker, frame, target).box
+        if box is None:
+            raise SystemExit(f"在「{page}」未找到 {target}，已停止。")
+        print(f"已识别「{page}」和按钮 {target}")
+        if marker == "daily":
+            claims = recognize(tasker, frame, "claim").filtered_results
+            links = recognize(tasker, frame, "go").filtered_results
+            print(f"当前可见 {len(claims)} 个领取、{len(links)} 个前往。")
+        if not allow_click or index == len(steps) - 1:
+            return
+        click(tasker, box)
+
+
+if __name__ == "__main__":
+    main()

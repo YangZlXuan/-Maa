@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f0">
+  <title>杖剑助手 · 多开管理</title>
+  <link rel="icon" href="/compass.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/multi.css">
+  <script defer src="/food-log.js"></script>
+  <script defer src="/multi.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand"><img src="/compass.svg" alt="">杖剑助手</div>
+      <div class="tools">
+        <button id="refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+          重新发现设备
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>多开管理<svg viewBox="0 0 82 16" aria-hidden="true"><path d="m8 0 2.2 5.8L16 8l-5.8 2.2L8 16l-2.2-5.8L0 8l5.8-2.2Z M20 8l60-.7L20 9Z"/></svg></h1>
+      <p id="summary" role="status">正在查看 MuMu 设备…</p>
+      <div class="actions">
+        <button id="startAll" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/></svg>
+          <span>全部启动</span>
+        </button>
+        <button id="stopAll" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>
+          <span>全部停止</span>
+        </button>
+      </div>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <div class="list-heading">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></svg>模拟器</h2>
+      <p>全部启动仅执行已选好任务的空闲设备</p>
+    </div>
+    <section id="devices" aria-label="模拟器列表"></section>
+    <p id="empty" class="panel" hidden>没有发现运行中的设备。打开 MuMu 和《杖剑传说》后，点击“重新发现设备”。</p>
+    <footer>
+      <span>接入后自动守候星光史莱姆。停止任务后仍会守候，游戏内托管可能继续。</span>
+      <span>仅在本机运行</span>
+    </footer>
+  </main>
+
+  <template id="deviceCard">
+    <article class="panel">
+      <div class="panel-heading">
+        <span class="number" aria-hidden="true"></span>
+        <div class="identity"><h3></h3><small class="address"></small></div>
+        <span class="badge"><span class="dot"></span><span class="phase"></span></span>
+      </div>
+      <div class="overview">
+        <div class="line"><strong class="task"></strong><time></time></div>
+        <p class="metric"></p>
+        <progress hidden aria-label="任务进度"></progress>
+      </div>
+      <div class="line secondary">
+        <span class="slime-state"></span>
+        <a target="_blank" rel="noopener" hidden>详情与日志
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 10 14M10 4H4v16h16v-6"/></svg>
+        </a>
+      </div>
+      <p class="recent"></p>
+      <p class="failure" role="alert" hidden></p>
+      <div class="controls">
+        <fieldset class="settings" aria-label="任务配置">
+          <select class="plan" aria-label="选择任务">
+            <option value="">选择要执行的任务</option>
+            <option value="start">领取任务奖励</option>
+            <option value="mines">每周采集大矿</option>
+            <option value="food">每日采集食材 · 伊格尼斯</option>
+            <option value="gold">金矿托管 · 用完可用体力</option>
+          </select>
+          <div class="pages" hidden>
+            <label><input type="checkbox" value="daily" checked>日常</label>
+            <label><input type="checkbox" value="weekly" checked>周常</label>
+            <label><input type="checkbox" value="commission">委托</label>
+            <label><input type="checkbox" value="achievement" checked>成就</label>
+          </div>
+          <select class="scrolls" aria-label="委托卷轴范围" hidden>
+            <option value="free">不用卷轴 · 仅提交已达标项</option>
+            <option value="bounty">使用卷轴 · 仅重金悬赏</option>
+            <option value="all">使用卷轴 · 全部委托</option>
+          </select>
+          <div class="channels" hidden>
+            <span>界域常驻，每分钟检查</span>
+            <label><input type="checkbox" value="guild" checked>公会</label>
+            <label><input type="checkbox" value="private" checked>私聊</label>
+          </div>
+          <label class="loop-setting" hidden>循环次数
+            <input class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-label="循环次数">
+            <span>1–999 轮</span>
+          </label>
+        </fieldset>
+        <button class="primary"></button>
+      </div>
+      <small class="hint"></small>
+    </article>
+  </template>
+</body>
+</html>

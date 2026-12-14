@@ -1,0 +1,214 @@
+"""伊格尼斯 540×960 地图。总览白框表示视野，右上角坐标只表示人物。"""
+
+import cv2
+import numpy as np
+from maa.define import Rect
+
+from check_mumu import RESOURCE, capture, recognize
+from claim_rewards import button, check_stop, fight_slime, on_map, slime_target, tap, wait_for_map
+from weekly_mines import CHANNELS, in_channel
+
+
+# 最小缩放的实机总览，每格 8 像素。以游戏格子中心换算，Y 向北递增。
+X_MIN, X_MAX = 10, 333
+Y_MIN, Y_MAX = 10, 188
+
+
+def atlas_image():
+    atlas = cv2.imdecode(np.fromfile(RESOURCE / "ignis.png", np.uint8), cv2.IMREAD_COLOR)
+    if atlas is None:
+        raise SystemExit("无法读取伊格尼斯总览图。")
+    return atlas
+
+
+def scan_route(atlas):
+    # 三种地形的浅色区域可以通行。把被地名遮住的小间隙连起来，保留边缘一格。
+    xs = 24 + 8 * np.arange(X_MIN, X_MAX + 1)
+    ys = 1814 - 8 * np.arange(Y_MAX, Y_MIN - 1, -1)
+    land = atlas[ys[:, None], xs].astype(int)
+    mask = np.zeros(land.shape[:2], np.uint8)
+    for color in ((227, 199, 178), (105, 90, 144), (166, 146, 142)):
+        mask[np.max(np.abs(land - color), axis=2) <= 12] = 1
+    kernel = np.ones((3, 3), np.uint8)
+    mask = cv2.dilate(cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel), kernel)
+    # 每屏约 7×12.5 格，步进 4×5 格避开右上小地图及底部消息栏。
+    route = []
+    for row in range(0, len(ys), 5):
+        strip = mask[row:row + 5].any(axis=0)
+        line = [(int(xs[col]) + 12, int(ys[row]) + 20)
+                for col in range(0, len(xs), 4) if strip[col:col + 4].any()]
+        route.extend(reversed(line) if row // 5 % 2 else line)
+    return route
+
+
+def overview(tasker, frame):
+    return (recognize(tasker, frame, "ignis_title", (0, 5, 170, 68), threshold=0.88).hit
+            or (recognize(tasker, frame, "ignis_selected", (428, 866, 103, 94)).hit
+                and recognize(tasker, frame, "ignis_legend", (390, 20, 145, 56)).hit))
+
+
+def close_overview(tasker, stop):
+    # 角色头像定位按钮会盖住左下角，即使点箭头边缘也可能跳回人物。
+    # 只在已确认的伊格尼斯总览里使用 Android 返回键。
+    check_stop(stop)
+    if not tasker.controller.post_click_key(4).wait().succeeded:
+        raise ConnectionError("关闭伊格尼斯总览失败。")
+    check_stop(stop, 0.55)
+    return capture(tasker.controller)
+
+
+def dismiss_teleport(tasker, frame, stop):
+    # 建筑详情会遮住地图。只识别黄色“传送”按钮，不点击按钮本身或通用确认框。
+    if not recognize(tasker, frame, "ignis_teleport", (105, 460, 330, 350), threshold=0.90).hit:
+        return None
+    check_stop(stop, 0.45)  # 等卡片入场，动画中点空白会被游戏忽略。
+    tap(tasker, Rect(240, 808, 60, 24), stop, delay=0.65)
+    frame = capture(tasker.controller)
+    if not (overview(tasker, frame) or on_map(tasker, frame)):
+        raise SystemExit("已点击传送面板外的空白处，未确认返回地图。")
+    return frame
+
+
+def enter(tasker, stop, report):
+    frame = capture(tasker.controller)
+    if any(in_channel(tasker, frame, c) for c in CHANNELS):
+        tap(tasker, button(tasker, frame, "chat_close", (0, 885, 62, 71)), stop)
+        frame = capture(tasker.controller)
+    dismissed = dismiss_teleport(tasker, frame, stop)
+    if dismissed is not None:
+        frame = dismissed
+    if overview(tasker, frame):
+        frame = close_overview(tasker, stop)
+        if on_map(tasker, frame):
+            return frame
+    if on_map(tasker, frame):
+        slime = slime_target(tasker, frame)
+        if slime:
+            frame = fight_slime(tasker, slime, stop, report)
+        tap(tasker, Rect(68, 925, 10, 10), stop)
+        frame = wait_for_map(tasker, stop, report, entering=False)
+    if recognize(tasker, frame, "home").hit:
+        tap(tasker, button(tasker, frame, "ignis_world", (428, 878, 110, 82)), stop)
+        frame = capture(tasker.controller)
+    button(tasker, frame, "ignis_world_open", (428, 878, 110, 82))
+    planet = button(tasker, frame, "ignis_planet", (60, 100, 434, 746))
+    tap(tasker, planet, stop, delay=1.5)
+    for _ in range(32):
+        check_stop(stop, 0.25)
+        frame = capture(tasker.controller)
+        if on_map(tasker, frame):
+            return frame
+    raise SystemExit("未确认进入伊格尼斯，已停止食材采集。")
+
+
+def camera(atlas, frame, small=False):
+    # 去除四周按钮，先缩小搜索整图，再在原图上精确对齐，避免逐次累积拖动误差。
+    patch = frame[198:762, 48:492]
+    if not small:
+        patch = cv2.resize(patch, (296, 376), interpolation=cv2.INTER_AREA)
+    h, w = patch.shape[:2]
+    coarse = cv2.resize(atlas, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    sample = cv2.resize(patch, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    _, _, (x, y), _ = cv2.minMaxLoc(cv2.matchTemplate(coarse, sample, cv2.TM_SQDIFF_NORMED))
+    x, y = max(x * 4 - 9, 0), max(y * 4 - 9, 0)
+    area = atlas[y:y + h + 18, x:x + w + 18]
+    score, _, (i, j), _ = cv2.minMaxLoc(cv2.matchTemplate(area, patch, cv2.TM_SQDIFF_NORMED))
+    if score > 0.08 or patch.std() < 10:
+        raise SystemExit("无法将当前视野与伊格尼斯总览对齐，请检查地图是否已解锁。")
+    return x + i + w // 2, y + j + h // 2
+
+
+def swipe(tasker, stop, start, end, duration, settle):
+    check_stop(stop)
+    if not tasker.controller.post_swipe(*start, *end, duration).wait().succeeded:
+        raise ConnectionError("拖动伊格尼斯地图失败。")
+    check_stop(stop, settle)
+    return capture(tasker.controller)
+
+
+def focus_column(frame, px, py, small):
+    # 总览里的传送门、矿标、王座可点开弹窗。选择附近没有图标的地面再横移到目标。
+    step = 32 if small else 48
+    radius = 16 if small else 24
+    ground = ((35, 35, 35), (227, 199, 178), (105, 90, 144), (166, 146, 142),
+              (180, 132, 115), (79, 61, 118), (127, 108, 106))
+    # 蓝色宫殿的可点击区域比图标大得多，图标外的纯色地面也能触发传送面板。
+    b, g, r = frame.astype(int).transpose(2, 0, 1)
+    palaces = (b > 180) & (g > 110) & (b - r > 112)
+    for offset in sorted(range(-12, 13), key=abs):
+        col = px + offset * step
+        if not 68 <= col <= 471:
+            continue
+        margin = step * 2
+        if np.count_nonzero(palaces[py-margin:py+margin, max(0, col-margin):col+margin]) > 100:
+            continue
+        area = frame[py-radius:py+radius, col-radius:col+radius].astype(int)
+        base = np.zeros(area.shape[:2], bool)
+        for color in ground:
+            base |= np.max(np.abs(area - color), axis=2) < 20
+        if base.mean() >= 0.98:
+            return col, offset
+    return None
+
+
+def horizontal(tasker, stop, direction):
+    # 540×960 实测含惯性约移动 307 像素，即 4 格。
+    dx = 211 * direction
+    x = 270 - dx // 2
+    return swipe(tasker, stop, (x, 448), (x + dx, 448), 370, 0.56)
+
+
+def locate(tasker, atlas, frame, point, stop):
+    """换行、跨区域或采集返回时，先用总览重新定位目标视野。"""
+    if not on_map(tasker, frame):
+        raise SystemExit("食材扫描已离开地图，未继续拖动。")
+    tap(tasker, Rect(439, 125, 12, 12), stop, delay=0.45)
+    frame = capture(tasker.controller)
+    if not overview(tasker, frame):
+        raise SystemExit("没有打开伊格尼斯总览，停止定位。")
+    x, y = camera(atlas, frame)
+    tx, ty = point
+    # 头像会盖住缩放滑轨的起点或终点。始终保持打开总览时的默认倍率，只在中间平移。
+    # 默认倍率每格 12 像素，底图每格 8 像素。拖动含惯性，取屏幕距离的一半再重新定位。
+    scale = 1.5
+    while abs(tx - x) > 123 or abs(ty - y) > 170:
+        dx = max(-270, min(270, round((tx - x) * scale / 2)))
+        dy = max(-398, min(398, round((ty - y) * scale / 2)))
+        x0, y0 = 266 + dx // 2, 455 + dy // 2
+        frame = swipe(tasker, stop, (x0, y0), (x0 - dx, y0 - dy), 480, 1.9)
+        if not overview(tasker, frame):
+            raise SystemExit("移动视野时离开伊格尼斯总览。")
+        nx, ny = camera(atlas, frame)
+        if abs(nx - tx) + abs(ny - ty) >= abs(x - tx) + abs(y - ty):
+            raise SystemExit("伊格尼斯总览未向目标区域移动，停止定位。")
+        x, y = nx, ny
+    px, py = round(270 + (tx - x) * scale), round(480 + (ty - y) * scale)
+    column = focus_column(frame, px, py, small=False)
+    if column is None:
+        close_overview(tasker, stop)
+        return None
+    px, offset = column
+    tap(tasker, Rect(px - 4, py - 4, 8, 8), stop, delay=0.26)
+    frame = capture(tasker.controller)
+    if not overview(tasker, frame):
+        dismissed = dismiss_teleport(tasker, frame, stop)
+        if dismissed is not None:
+            if overview(tasker, dismissed):
+                close_overview(tasker, stop)
+            # 打开建筑时白框没有移动，下一视野必须重新定位，不能沿用原拖动位置。
+            return None
+        raise SystemExit("选取视野后出现未知界面。")
+    frame = close_overview(tasker, stop)
+    if not on_map(tasker, frame):
+        raise SystemExit("未能从伊格尼斯总览返回采集地图。")
+    for _ in range(abs(offset)):
+        if not on_map(tasker, frame) or slime_target(tasker, frame):
+            return frame
+        frame = horizontal(tasker, stop, 1 if offset > 0 else -1)
+    return frame
+
+
+def next_view(tasker, atlas, frame, previous, point, stop):
+    if previous and point[1] == previous[1] and abs(point[0] - previous[0]) == 32:
+        return horizontal(tasker, stop, 1 if previous[0] > point[0] else -1)
+    return locate(tasker, atlas, frame, point, stop)

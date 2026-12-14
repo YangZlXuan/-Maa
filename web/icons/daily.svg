@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#61371e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="vellum">
+      <stop stop-color="#c98436"/><stop offset=".18" stop-color="#ffdb83"/>
+      <stop offset=".38" stop-color="#fff5bf"/><stop offset=".74" stop-color="#ffe49b"/>
+      <stop offset="1" stop-color="#cb8738"/>
+    </linearGradient>
+    <linearGradient id="silk">
+      <stop stop-color="#8f1e28"/><stop offset=".3" stop-color="#ff6c46"/>
+      <stop offset=".67" stop-color="#dc3231"/><stop offset="1" stop-color="#8f1528"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="30" cy="55" rx="20" ry="3.4" fill="#79470c" opacity=".15" stroke="none"/>
+  <g transform="rotate(34 32 32)">
+    <path d="M19.5 11C20 3 44 3 44.5 11L44 24L42 26L44 27L45 51C43 60 21 60 19 51L20 43L22 41L19.5 40Z" fill="url(#vellum)"/>
+    <path d="M20 45Q32 53 44 46L45 51C43 60 21 60 19 51Z" stroke="none" fill="#c98132" opacity=".52"/>
+    <path d="M23 19Q31 23 41 20M22.5 47Q30 52 41.5 49" stroke="#ba7531" stroke-width="1.4"/>
+    <path d="M26 20V26M25 38V45M25 51L31 53" stroke="#fffbd6" stroke-width="2.4"/>
+    <path d="M19.5 11C20 3 44 3 44.5 11C45 15 39 18 32 18S19 15.5 19.5 11Z" fill="#ffe495"/>
+    <path d="M25 11Q30 6.7 39 10.5Q43 13 34 14Q28 14.5 29 11.7L34 11.5" stroke="#a56025" stroke-width="2" fill="#da984a"/>
+    <path d="M22 10Q25 6.5 32 7" stroke="#fffbd1" stroke-width="2.2"/>
+    <path d="M19 26Q29 31 44 26L45 35Q32 41 19 35Z" fill="url(#silk)"/>
+    <path d="M22 29L29 31" stroke="#ffa37a" stroke-width="1.8"/>
+    <path d="M35 34Q44 29 54 34L49 38L52 44Q42 43 35 34Z" fill="url(#silk)"/>
+    <path d="M34 33Q38 40 34 48L41 45L45 49Q46 38 39 33Z" fill="#e34032"/>
+    <path d="M39 35L45 36M38 38L39 41" stroke="#ff9972" stroke-width="1.6"/>
+    <circle cx="35" cy="33" r="5.8" fill="#ffc144"/>
+    <path d="M32 31Q34 29 37 30" stroke="#fffdcc" stroke-width="2.3"/>
+    <path d="M37 35L35 36" stroke="#b85a1e" stroke-width="1.6"/>
+  </g>
+  <path d="M13 9L14.5 14L19 16L14.5 17.4L13 22L11.5 17.4L7 16L11.5 14Z" fill="#ffc84b" stroke="#bc7324" stroke-width="1"/>
+</svg>

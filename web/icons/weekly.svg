@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#4a3029" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="cover" x2=".75" y2="1">
+      <stop stop-color="#97e3fa"/><stop offset=".4" stop-color="#4498d7"/>
+      <stop offset="1" stop-color="#244384"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".5" y2="1">
+      <stop stop-color="#fff8ae"/><stop offset=".42" stop-color="#ffce56"/>
+      <stop offset="1" stop-color="#d47b23"/>
+    </linearGradient>
+    <linearGradient id="pages" x2="0" y2="1">
+      <stop stop-color="#b66929"/><stop offset=".4" stop-color="#ffe28f"/>
+      <stop offset="1" stop-color="#fffac8"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="55" rx="22" ry="3.5" stroke="none" fill="#704314" opacity=".16"/>
+  <g transform="rotate(-13 32 32)">
+    <path d="M10 13Q10 7 17 7H49L52 14V54H17Q10 54 10 47Z" fill="#254677"/>
+    <path d="M51 44V51.5H17C10 51.5 10 43 17 43Z" fill="url(#pages)" stroke-width="1.6"/>
+    <path d="M18 48H36M39 48H47" stroke="#d29343" stroke-width="1.1"/>
+    <path d="M37 49V58L41 55L45 58V49Z" fill="#ed5446" stroke-width="1.8"/>
+    <path d="M10 13Q10 7 17 7H50V44H17Q12 44 10 48Z" fill="url(#cover)"/>
+    <path d="M18 8V43Q12 43 11 46V13Q11 8 18 8Z" fill="#294e94" stroke="#213362" stroke-width="1.4"/>
+    <path d="M14 15V22M14 29V39" stroke="#74b7f2" stroke-width="2.2"/>
+    <path d="M11 13L18 11V16L11 18ZM11 37L18 35V40L11 42Z" fill="url(#gold)" stroke-width="1.5"/>
+    <path d="M21.5 11H46V40H21.5Z" stroke="#ffe097" stroke-width="1.4"/>
+    <path d="M40 7H50V17L46 16L41 11ZM40 44H50V34L45 35L41 40Z" fill="url(#gold)" stroke-width="1.7"/>
+    <circle cx="33.5" cy="25.5" r="8.8" fill="#2e5397" stroke="#202f5e" stroke-width="1.5"/>
+    <path d="M33.5 12L37 22L45 25.5L37 29L33.5 39L30 29L22 25.5L30 22Z" fill="url(#gold)" stroke-width="1.7"/>
+    <path d="M33.5 17L34 25.5H26L31.5 23Z" fill="#fffdd9" stroke="none"/>
+    <path d="M33.5 22L36 25.5L33.5 29L31 25.5Z" fill="#fffce7" stroke="#c48126" stroke-width="1"/>
+    <path d="M18 7H38" stroke="#fffcdc" stroke-width="1" transform="translate(2 1.6)"/>
+  </g>
+</svg>

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f0">
+  <title>杖剑助手 · 任务控制台</title>
+  <link rel="icon" href="/compass.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/food-log.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand"><img src="compass.svg" alt=""><span id="brandName">杖剑助手</span><a id="multiBack" href="http://127.0.0.1:17634/" hidden>多开管理</a></div>
+      <div class="tools">
+        <button id="check" title="重新检测 MuMu 和游戏画面">
+          <span class="dot"></span><span id="device">正在检测</span>
+          <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+        </button>
+        <span class="separator"></span>
+        <button id="help" aria-label="使用说明">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.6 2.6 0 1 1 4.1 2.1c-.9.7-1.5 1-1.5 2.4M12 17h.01"/></svg>
+          <span>使用说明</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <h1><span id="instanceTitle">任务控制台</span><svg viewBox="0 0 82 16" aria-hidden="true"><path d="m8 0 2.2 5.8L16 8l-5.8 2.2L8 16l-2.2-5.8L0 8l5.8-2.2Z M20 8l60-.7L20 9Z"/></svg></h1>
+      <p id="subtitle">正在检测模拟器和游戏画面…</p>
+      <div class="actions">
+        <button id="action" disabled>
+          <svg viewBox="0 0 24 24"><path id="actionIcon" d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/></svg>
+          <span>开始执行</span>
+        </button>
+        <div class="slime" role="status" title="助手启动后自动守候，打怪或采矿时优先点击可攻击的彩色史莱姆">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="jelly" x2="1" y2=".5">
+              <stop stop-color="#ffcc6a"/><stop offset=".32" stop-color="#ff95bb"/>
+              <stop offset=".65" stop-color="#a9a0ff"/><stop offset="1" stop-color="#6cf1db"/>
+            </linearGradient></defs>
+            <path d="M3 22Q4 15 11 11Q15 8 16 5Q17 8 21 11Q28 15 29 22C29 29 3 29 3 22Z" fill="url(#jelly)" stroke="#fff5c7" stroke-width="1.6"/>
+            <path d="M11 17v2m10-2v2m-7 2q2 2 4 0" stroke="#243b48" stroke-width="2"/>
+            <path d="M26 2l1.3 3.7L31 7l-3.7 1.3L26 12l-1.3-3.7L21 7l3.7-1.3Z" stroke="none" fill="#ffe18f"/>
+          </svg>
+          <div>星光史莱姆<small id="slimeStatus">正在检测</small></div>
+        </div>
+      </div>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <div class="panels">
+      <section class="panel tasks" aria-labelledby="tasksTitle">
+        <div class="panel-heading">
+          <h2 id="tasksTitle">
+            <svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="5" rx="1.5"/><path d="m8 14 2.5 2.5 5.5-6"/></svg>
+            任务选择
+          </h2>
+          <button id="selectAll">取消全选</button>
+        </div>
+        <div class="options">
+          <label>
+            <img src="icons/daily.svg" alt="">
+            <span><b>日常任务</b><small>每天 08:00 刷新</small></span>
+            <span class="result"></span>
+            <input type="checkbox" role="switch" value="daily" aria-label="日常任务" checked>
+          </label>
+          <label>
+            <img src="icons/weekly.svg" alt="">
+            <span><b>周常任务</b><small>每周一 08:00 刷新</small></span>
+            <span class="result"></span>
+            <input type="checkbox" role="switch" value="weekly" aria-label="周常任务" checked>
+          </label>
+          <label>
+            <img src="icons/commission.svg" alt="">
+            <span><b>委托任务</b><small>先用免费次数，不购买材料</small></span>
+            <span class="result"></span>
+            <input type="checkbox" id="commission" role="switch" value="commission" aria-label="委托任务" checked>
+          </label>
+          <fieldset id="scrolls" aria-labelledby="scrollTitle" aria-describedby="scrollNote" disabled>
+            <div class="scroll-line">
+              <span id="scrollTitle">卷轴使用</span>
+              <div class="scroll-choices">
+                <label><input type="radio" name="scrollMode" value="free" checked>不用卷轴</label>
+                <label><input type="radio" name="scrollMode" value="bounty">仅重金悬赏</label>
+                <label><input type="radio" name="scrollMode" value="all">全部委托</label>
+              </div>
+            </div>
+            <p id="scrollNote">只提交已达标的委托，不合成、不采集、不打怪。</p>
+          </fieldset>
+          <label>
+            <img src="icons/achievement.svg" alt="">
+            <span><b>成就任务</b><small>领取已达成的成就奖励</small></span>
+            <span class="result"></span>
+            <input type="checkbox" role="switch" value="achievement" aria-label="成就任务" checked>
+          </label>
+        </div>
+        <div class="gold-run">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="21" cy="23" r="17" fill="#d68a35" stroke="#86501c"/>
+            <circle cx="21" cy="21" r="17" fill="#ffdb70" stroke="#86501c"/>
+            <circle cx="21" cy="21" r="13" fill="#efac3f" stroke="#fff1a9"/>
+            <path d="m13 24 5-9 6-2 5 8-2 6-9 2Z" fill="#ffdb6a" stroke="#ae6821" stroke-width="1.4"/>
+            <path d="m14 24 8-2 2-8m-2 8 5 5" stroke="#fff2a7" stroke-width="2"/>
+            <path d="m35 1 2 6 5 2-5 2-2 6-2-6-5-2 5-2Z" stroke="#ab6b1b" stroke-width="1.2" fill="#fff7bf"/>
+          </svg>
+          <div><b>金矿托管</b><small id="goldNote">单独执行，用完当前可用体力</small></div>
+          <button id="gold" aria-describedby="goldNote" disabled>采集金矿</button>
+        </div>
+      </section>
+      <section class="panel summary" aria-labelledby="runTitle">
+        <div class="panel-heading">
+          <h2 id="runTitle"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>运行概览</h2>
+          <span class="badge" role="status"><span class="dot"></span><span id="phase">检测中</span></span>
+        </div>
+        <div class="stats">
+          <div><span id="statusLabel">已完成任务</span><strong id="tasksDone"><span id="done">0</span><small> / <span id="total">4</span></small></strong><strong id="watchStatus" hidden></strong></div>
+          <div><span id="countLabel">领取与提交</span><strong><span id="rewards">0</span><small id="countUnit"> 项</small></strong></div>
+          <div><span>运行时长</span><strong id="elapsed">00:00</strong></div>
+        </div>
+        <progress id="progress" value="0" max="4" aria-label="任务进度"></progress>
+        <div class="mine-watch">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <g stroke="#583c27" stroke-width="1.5">
+              <path fill="#8ea8b5" d="m4 30 1-11 7-4 10 15-6 7-9-2Z"/>
+              <path fill="#ffd461" d="m12 30 3-20 10-6 7 9-5 19-9 5Z"/>
+              <path fill="#ed9a38" d="m20 36 10-16 9-1 2 10-10 8Z"/>
+            </g>
+            <path stroke="#fffae3" d="m16 11 6 4 8-2m-8 2-4 16m12-10 3 5 6 2m-6-2-8 8M6 20l5 2-3 8"/>
+            <path fill="#fff6bc" stroke="#ac7521" stroke-width="1" d="m35 3 1.7 4.3L41 9l-4.3 1.7L35 15l-1.7-4.3L29 9l4.3-1.7Z"/>
+          </svg>
+          <div>
+            <label for="mines"><b>每周采集大矿</b><small id="mineNote">界域常驻</small></label>
+            <fieldset id="mineChannels" aria-label="每分钟检查的频道" disabled>
+              <span>每分钟检查</span>
+              <label><input type="checkbox" value="guild" checked>公会</label>
+              <label><input type="checkbox" value="private" checked>私聊</label>
+            </fieldset>
+          </div>
+          <input type="checkbox" id="mines" role="switch" aria-label="每周采集大矿" aria-describedby="mineNote" disabled>
+        </div>
+        <button id="food" aria-haspopup="dialog" aria-labelledby="foodTitle" aria-describedby="foodLast" disabled>
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <g stroke="#38654b" stroke-width="1.5">
+              <path fill="#85be68" d="M20 22Q7 22 5 8q13 0 15 14Z"/>
+              <path fill="#b9d877" d="M21 21Q15 12 24 3q7 10-3 18Z"/>
+              <path d="m12 14 8 8 3-12"/>
+            </g>
+            <path fill="#ef8061" stroke="#893f26" d="M24 22c-4-9 3-13 7-10 6-3 11 3 6 10Z"/>
+            <path stroke="#477343" d="m31 13 3-5"/>
+            <path fill="#e6a54d" stroke="#774620" d="m6 21 5 16q11 4 22 0l5-16Z"/>
+            <path stroke="#965b2d" d="m14 23 3 14m5-14v15m8-15-3 14M9 30h26"/>
+            <rect x="4" y="19" width="36" height="6" rx="3" fill="#ffda84" stroke="#774620"/>
+          </svg>
+          <span><b id="foodTitle">每日采集食材</b><small id="foodLast">伊格尼斯 · 3 种食材</small></span>
+          <span class="map-link">采集设置<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
+        </button>
+        <div class="log-heading">
+          <h3><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6M13 18h8"/></svg>运行日志</h3>
+          <small id="lastMineCheck"></small>
+          <a href="/api/diagnostics" download title="下载诊断日志" aria-label="下载诊断日志">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            <span>诊断日志</span>
+          </a>
+          <button id="clear" title="清空运行日志" aria-label="清空运行日志">
+            <svg viewBox="0 0 24 24"><path d="M3 6h18m-13 0 1-3h6l1 3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+          </button>
+        </div>
+        <ol id="logs" tabindex="0" aria-label="运行日志" aria-live="polite"></ol>
+      </section>
+    </div>
+    <footer>
+      <span><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><span id="address">MuMu</span></span>
+      <span><svg viewBox="0 0 24 24"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5L12 2Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>仅在本机运行</span>
+    </footer>
+  </main>
+  <dialog id="foodDialog" aria-labelledby="foodHeading" aria-describedby="foodNote">
+    <h2 id="foodHeading">每日采集食材</h2>
+    <label for="foodMap">采集地图</label>
+    <select id="foodMap">
+      <option value="ignis">伊格尼斯</option>
+    </select>
+    <label for="foodLoops">循环次数</label>
+    <input id="foodLoops" class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-describedby="loopHint">
+    <small id="loopHint">请输入 1 到 999 之间的整数</small>
+    <p id="foodNote">每轮扫描完整路线。全部食材达到采集上限时，助手会提前结束。</p>
+    <div class="food-actions">
+      <button id="foodCancel">取消</button>
+      <button id="foodStart" disabled>开始采集</button>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="panel-heading">
+      <h2 id="guideTitle">使用说明</h2>
+      <button id="dismiss" aria-label="关闭说明"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <h3>开始前</h3>
+    <p>打开 MuMu 中的《杖剑传说》，保持 540 × 960 竖屏。自动领奖前请回到家园，关闭弹窗。点击右上角的连接状态可以重新检测。</p>
+    <h3>领取规则</h3>
+    <p>助手按列表顺序执行一轮，完成后回到家园。委托会消耗背包中的材料，不购买材料。</p>
+    <h3>卷轴使用</h3>
+    <p>默认“不用卷轴”，只用免费次数提交已达标的委托。选择“仅重金悬赏”或“全部委托”后，助手只在所选范围内合成、托管和使用卷轴。免费次数用完后，每提交一单消耗 1 张卷轴。</p>
+    <p>普通委托和重金悬赏都可能要求打怪或收集材料。材料委托优先提交已有成品，成品不足时用背包材料一键合成后提交，无法合成时再前往地图采集。托管打怪或采集会消耗体力，采集的实际消耗可能高于游戏预估。</p>
+    <h3>采集金矿</h3>
+    <p>从家园、地图或聊天界面点击“采集金矿”，助手会用当前可用体力采集一轮，最多采集启动时可采的次数。不会购买罗拉、补充体力或使用委托卷轴。此操作与领奖、每周大矿监视分开运行。</p>
+    <p>采矿时会优先处理星光史莱姆，战后继续采集，并处理同屏新出现的大金矿。进度只统计普通金矿。点击顶部“停止采集”会停止脚本，游戏内已开始的托管可能仍会继续。</p>
+    <h3>每日采集食材</h3>
+    <p>点击“每日采集食材”，选择伊格尼斯并设置循环次数，默认 1 轮，最多 999 轮。每轮扫描完整路线，全部食材达到采集上限时提前结束。运行概览显示当前轮次、本轮已扫描视野数和累计采集次数。每次采集的时间可在运行日志中查看。</p>
+    <p>采集食材、托管金矿和监视大矿需分开运行。要切换任务，请先停止当前任务。</p>
+    <h3>星光史莱姆奇遇</h3>
+    <p>助手启动后自动守候。手动打怪、采矿或执行委托、采集大矿时，助手会优先点击地图上可攻击的彩色史莱姆。战斗结束后，助手会核对脚本任务的进度，再继续未完成的打怪或采集。请让游戏保持在 MuMu 内的前台。</p>
+    <p>停止任务或关闭浏览器后，守候仍会继续。退出本地助手即可停止守候。若显示守候暂停，请查看运行日志，解决问题后点击右上角重新检测。</p>
+    <h3>每周采集大矿</h3>
+      <p>助手常驻界域。只有出现“新消息”提示或底部消息被截断时才向下翻。最新消息已完整显示时保持不动。</p>
+      <p>开启前勾选需要检查的频道。助手每分钟依次检查勾选的公会和私聊频道，检查完回到界域。两项都不勾选时，只监视界域。需要调整频道时，请先关闭大矿开关。</p>
+      <p>私聊只检查当前会话和顶部可见的已打开会话。切换频道或会话可能将消息标为已读，助手不会发送消息。</p>
+    <p>助手只点击其他玩家分享的绿色大铁矿、大金矿和大砂矿链接。抵达前矿石可能被采走，运行概览只统计本次点击分享的次数。识别到游戏的周上限提示后停止。关闭浏览器不会停止监视。</p>
+    <h3>诊断日志</h3>
+    <p>聊天频道未就绪时，助手会重新识别界面。MuMu 断连时会尝试重连。每次故障最多恢复 3 次，依次等待 2、5、10 秒。可点击“停止恢复”取消。助手不会重做领奖、提交或卷轴操作。若切到其他安卓应用，守候会暂停，请返回游戏后重新检测。</p>
+    <p>遇到中断时，点击“运行日志”旁的下载图标。诊断日志保存在本机，记录时间、执行步骤、识别和连接错误，不包含截图或聊天正文。清空运行日志不会删除诊断文件。</p>
+    <h3>后台运行与停止</h3>
+    <p>可以最小化 MuMu。自动领奖期间请勿手动操作游戏。关闭浏览器标签不会停止任务。点击“停止执行”无法撤销已开始的游戏托管或已消耗的资源，请检查游戏状态并手动返回家园。</p>
+    <p class="risk">第三方自动化可能带来游戏账号风险，请遵守游戏规则。</p>
+  </dialog>
+</body>
+</html>

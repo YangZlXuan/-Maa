@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="jade" x2=".35" y2="1"><stop stop-color="#489772"/><stop offset="1" stop-color="#104c41"/></linearGradient>
+    <linearGradient id="gold" x2=".5" y2="1"><stop stop-color="#ffe7a0"/><stop offset="1" stop-color="#dc983e"/></linearGradient>
+  </defs>
+  <path fill="url(#jade)" stroke="#154d40" stroke-width="2" d="M32 2 54 11 58 34Q54 50 32 62 10 50 6 34L10 11Z"/>
+  <path fill="none" stroke="#dce6c5" stroke-opacity=".7" stroke-width="1.5" d="m32 7 18 7 3 19q-3 14-21 23Q14 47 11 33l3-19Z"/>
+  <circle cx="32" cy="30" r="16" stroke="#e7ce87" stroke-width="1.5" fill="#164d3e"/>
+  <path fill="#fff5c4" d="m32 4 5.5 20.5L56 30l-18.5 5.5L32 53l-5.5-17.5L8 30l18.5-5.5Z"/>
+  <path fill="url(#gold)" d="M32 4v26l5.5-5.5ZM8 30h24l-5.5-5.5Zm24 0v23l-5.5-17.5Zm0 0h24l-18.5 5.5Z"/>
+  <path fill="#20634d" d="m32 24 5.5 6-5.5 6-5.5-6Z"/>
+</svg>
