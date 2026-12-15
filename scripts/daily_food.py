@@ -5,6 +5,7 @@ import logging
 import re
 import time
 
+from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
 import ignis_map
@@ -106,7 +107,7 @@ def gather(tasker, engine, kind, box, stop, report, count):
 
 def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
         first_loop=1, count=0, limited=(), prior_skipped=0):
-    engine = OcrEngine.try_create_from_user_profile_languages()
+    engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("请检查 Windows 中文 OCR，无法确认食材采集结果。")
     report("food", "running", count, "正在进入伊格尼斯并定位扫描范围。")

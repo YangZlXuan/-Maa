@@ -4,6 +4,7 @@ import re
 from time import monotonic
 
 import numpy as np
+from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
 from check_mumu import capture, recognize
@@ -164,7 +165,7 @@ def collect_bonus(tasker, engine, frame, report, stop_event, done):
 
 
 def run(tasker, report, stop_event):
-    engine = OcrEngine.try_create_from_user_profile_languages()
+    engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("无法读取体力，请检查 Windows 中文 OCR。")
     report("gold", "running", 0, "正在通过罗拉来源定位金矿。")

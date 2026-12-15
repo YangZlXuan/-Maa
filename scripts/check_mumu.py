@@ -10,7 +10,6 @@ import socket
 import subprocess
 import time
 from contextlib import contextmanager, nullcontext
-from pathlib import Path
 
 from maa.controller import AdbController
 from maa.define import LoggingLevelEnum, MaaAdbInputMethodEnum, MaaAdbScreencapMethodEnum
@@ -18,11 +17,12 @@ from maa.pipeline import JTemplateMatch
 from maa.resource import Resource
 from maa.tasker import Tasker
 
+from mumu_instances import discover, find_adb
 from project_paths import RESOURCE
 
 
-ADB = Path(r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
-DEVICE = "127.0.0.1:16384"
+ADB = None
+DEVICE = ""
 DEFAULT_ADDRESS = ("127.0.0.1", 17635)
 GAME_PACKAGE = "com.leiting.zjcs"
 MUMU_DESKTOP = "app.lawnchair"
@@ -30,6 +30,19 @@ MUMU_DESKTOP = "app.lawnchair"
 
 class GameClosed(ConnectionError):
     """游戏进程已退出，模拟器回到桌面。"""
+
+
+def primary_device():
+    """单开和命令行共用 0 号实例，不能误选其他正在运行的角色。"""
+    global ADB
+    try:
+        ADB = find_adb()
+        for item in discover(ADB):
+            if item["index"] == 0:
+                return item["device"]
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from exc
+    raise SystemExit("未发现可连接的 MuMu 0 号实例。请启动 0 号实例并开启本地 ADB，或用多开助手选择其他实例。")
 
 
 @contextmanager
@@ -107,6 +120,12 @@ def recognize(tasker, frame, name, roi=None, threshold=0.93):
 
 
 def connect():
+    global ADB, DEVICE
+    if not DEVICE:
+        DEVICE = primary_device()
+    if ADB is None:
+        # 多开子进程由管理器指定设备地址，只需定位本机的 ADB。
+        ADB = find_adb()
     Tasker.set_stdout_level(LoggingLevelEnum.Error)
     Tasker.set_save_on_error(False)
     controller = AdbController(ADB, DEVICE, MaaAdbScreencapMethodEnum.Encode, MaaAdbInputMethodEnum.AdbShell)

@@ -2,6 +2,17 @@
 
 Python 脚本和两个启动文件都在 [scripts/](scripts/)，控制台页面在 [scripts/web/](scripts/web/)。以下命令均从项目根目录运行。识别素材和运行记录仍使用根目录下的 `resource/` 和 `logs/`。
 
+## 首次运行或换电脑
+
+1. 在 Windows 上安装 MuMu 模拟器，开启本地 ADB，把安卓分辨率设为 **540×960 竖屏**。在模拟器里登录《杖剑传说》，保持游戏在安卓前台。
+2. 首次启动请保持联网。双击 [启动助手.cmd](scripts/启动助手.cmd) 后，脚本会检查 uv。若未找到，会通过 WinGet 为当前用户安装 uv，然后自动继续启动。uv 会按需下载 Python 和依赖。若电脑没有 WinGet，或打算直接使用多开助手，请先[安装 uv](https://docs.astral.sh/uv/getting-started/installation/)。
+3. 单开助手使用 **0 号实例**。助手从 Windows 安装记录和默认安装目录查找 MuMu，再向多开管理器查询实际 ADB 端口。若先开了助手，等 0 号实例启动后点 **重新检测**。只开了其他编号时，请用 [启动多开助手.cmd](scripts/启动多开助手.cmd) 选择设备。
+4. 启动时会检查 Windows 简体中文 OCR。若有提示，请在 Windows 设置 → 时间和语言 → 语言和区域中添加中文（简体），安装对应的[光学字符识别功能](https://learn.microsoft.com/zh-cn/windows-hardware/manufacture/desktop/features-on-demand-language-fod?view=windows-11)，然后重启助手。缺少该功能时仍可领奖和守候史莱姆，采矿、食材、副本和自动重启需要中文 OCR。
+
+只想检查连接时，可以先回到游戏家园并关闭弹窗，在项目根目录运行 `uv run scripts/check_mumu.py`。默认只识别画面，不会点击。
+
+助手连接后会一直使用当前设备地址。若运行期间更改了 ADB 端口，请先停止任务，关闭助手启动窗口，再双击启动。换电脑或更改端口后，若需要自动重启登录，请重新绑定角色。
+
 ## 多开管理
 
 1. 在 MuMu 多开器中启动各个实例，把《杖剑传说》留在各自的安卓前台。每台都使用 **540×960 竖屏**，Windows 下可以最小化。
@@ -129,7 +140,7 @@ MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆�
 
 任务运行时请勿手动操作同一个模拟器。关闭浏览器标签不会停止任务。点击“停止执行”“停止采集”或“停止监视”仅停止对应脚本，已开启的游戏内托管仍可能继续，史莱姆自动守候也会继续。关闭助手启动窗口即可退出本地服务并停止守候。
 
-本项目适配当前 MuMu 实例的 540 × 960 竖屏画面。ADB 路径和设备地址在 [scripts/check_mumu.py](scripts/check_mumu.py) 中。命令行入口 `uv run scripts/claim_rewards.py` 会执行全部四项。第三方自动化可能带来游戏账号风险。
+本项目适配 MuMu 的 540 × 960 竖屏画面。命令行入口 `uv run scripts/claim_rewards.py` 会在 0 号实例执行全部四项。第三方自动化可能带来游戏账号风险。
 
 <details>
 <summary>界面插画与生成提示词</summary>

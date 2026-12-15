@@ -1,13 +1,39 @@
 """从 MuMu 多开管理器读取本机已启动的安卓实例。"""
 
 import json
+import os
 import subprocess
+import winreg
+from pathlib import Path
 
-from check_mumu import ADB
+
+def find_adb():
+    """从 MuMu 的安装记录定位配套的 ADB 和多开管理器。"""
+    key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MuMuPlayer"
+    roots = []
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | view) as entry:
+                root = winreg.QueryValueEx(entry, "InstallLocation")[0]
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise RuntimeError(f"读取 MuMu 安装路径失败。{exc}") from exc
+        if isinstance(root, str) and root.strip():
+            roots.append(Path(root.strip().strip('"')))
+    if os.environ.get("ProgramFiles"):
+        roots.append(Path(os.environ["ProgramFiles"]) / "Netease" / "MuMu")
+
+    for root in roots:
+        folder = root / "nx_main"
+        adb = folder / "adb.exe"
+        if root.is_absolute() and adb.is_file() and (folder / "MuMuManager.exe").is_file():
+            return adb
+    raise RuntimeError("未找到 MuMu 安装路径。请安装或修复 MuMu 模拟器，确认 nx_main 目录中有 adb.exe 和 MuMuManager.exe。")
 
 
-def discover():
-    manager = ADB.with_name("MuMuManager.exe")
+def discover(adb=None):
+    manager = (adb or find_adb()).with_name("MuMuManager.exe")
     try:
         # 管理器输出 UTF-8 JSON，按原始字节解析，避免使用 Windows 控制台的代码页。
         output = subprocess.check_output([manager, "info", "-v", "all"], timeout=5)

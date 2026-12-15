@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["MaaFw==6.0.0", "numpy", "opencv-python-headless", "winrt-Windows.Media.Ocr", "winrt-Windows.Graphics.Imaging"]
+# dependencies = ["MaaFw==6.0.0", "numpy", "opencv-python-headless", "winrt-Windows.Media.Ocr", "winrt-Windows.Graphics.Imaging", "winrt-Windows.Globalization"]
 # ///
 """在项目根目录运行 uv run scripts/app.py，在本机浏览器中操作杖剑助手。"""
 
@@ -14,6 +14,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from threading import Event, Lock, Thread
 
+from winrt.windows.globalization import Language
+from winrt.windows.media.ocr import OcrEngine
+
 import check_mumu
 import claim_rewards
 import daily_food
@@ -22,7 +25,7 @@ import game_restart
 import gold_mining
 import role_binding
 import weekly_mines
-from check_mumu import capture, connect, recognize
+from check_mumu import capture, recognize
 from dungeon_links import DIFFICULTIES
 from project_paths import LOGS, WEB
 
@@ -42,7 +45,7 @@ state = {
     "watching": "", "hits": 0, "mine_channels": list(weekly_mines.CHANNELS), "mine_checked": "",
     "dungeon_targets": [], "dungeon_claim_rewards": False,
     "slime_status": "checking", "recovery": 0, "gold_total": 0,
-    "role": None, "restarting": False,
+    "role": None, "restarting": False, "ocr_warning": "",
     "food_map": "ignis", "food_scanned": 0, "food_total": 0, "food_last": "",
     "food_loop": 1, "food_loops": 1,
 }
@@ -53,22 +56,45 @@ def instance_address(index):
     return host, base + index
 
 
+def check_ocr():
+    # Windows 的默认引擎可能只支持英文。缺少简体中文时仍允许领奖和守候。
+    try:
+        if OcrEngine.try_create_from_language(Language("zh-Hans")) is not None:
+            return ""
+        reason = "未安装 Windows 简体中文 OCR。"
+    except OSError as exc:
+        reason = f"无法加载 Windows 简体中文 OCR。{exc}"
+    message = (f"{reason}请在 Windows 设置的“时间和语言”中安装中文（简体）的光学字符识别功能，"
+               "然后重启助手。采矿、采集食材、副本和自动重启暂不可用。")
+    print(message, flush=True)
+    return message
+
+
 def configure_instance(index, device):
-    """每个进程只在启动前绑定一次。Maa 控制器、前台检查和重连共用同一台设备。"""
+    """每个进程首次连接前绑定一次。Maa 控制器、前台检查和重连共用同一台设备。"""
     global ADDRESS, URL, DIAGNOSTICS
     ADDRESS = instance_address(index)
     URL = f"http://{ADDRESS[0]}:{ADDRESS[1]}"
-    check_mumu.DEVICE = device
     folder = LOGS
     if index:
         folder /= f"mumu-{index}"
     DIAGNOSTICS = folder / "diagnostics.log"
     daily_food.HISTORY = folder / "food.csv"
     state.update(instance=index, device=device, food_last=daily_food.last_time(), role=None)
+    check_mumu.DEVICE = device
     try:
         state["role"] = role_binding.load(folder, device)
     except (ValueError, OSError) as exc:
         log(f"读取本机角色设置失败。{exc}", "error")
+
+
+def connect():
+    # 单开允许先开网页再启动模拟器。尚未找到 0 号时，点“重新检测”会再次查找。
+    if not check_mumu.DEVICE:
+        device = check_mumu.primary_device()
+        with lock:
+            configure_instance(0, device)
+    return check_mumu.connect()
 
 
 def log(message, level="info"):
@@ -402,6 +428,8 @@ class Handler(SimpleHTTPRequestHandler):
             elif state["slime_status"] == "fighting":
                 return self.reply({"error": "正在处理星光史莱姆，请等角色回到地图。"}, 409)
             elif self.path == "/api/role":
+                if not state["device"]:
+                    return self.reply({"error": "请先连接 MuMu 再设置角色绑定。"}, 409)
                 if data.keys() != {"role"}:
                     return self.reply({"error": "请指定绑定角色，或选择解除绑定。"}, 400)
                 try:
@@ -481,6 +509,7 @@ def serve(no_browser, ready=None):
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(filename)s:%(lineno)d %(message)s"))
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
+        state["ocr_warning"] = check_ocr()
         print(f"杖剑助手  {URL}   关闭此窗口或按 Ctrl+C 退出。", flush=True)
         start()
         Thread(target=worker, daemon=True).start()
@@ -499,5 +528,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-browser", action="store_true", help="只启动服务")
     args = parser.parse_args()
-    configure_instance(0, check_mumu.DEVICE)
     serve(args.no_browser)

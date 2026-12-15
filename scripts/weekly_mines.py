@@ -7,6 +7,7 @@ from time import monotonic
 import numpy as np
 from maa.define import Rect
 from maa.pipeline import JTemplateMatch
+from winrt.windows.globalization import Language
 from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
 from winrt.windows.media.ocr import OcrEngine
 from winrt.windows.storage.streams import Buffer
@@ -16,6 +17,7 @@ from claim_rewards import button, check_stop, fight_slime, on_map, slime_target,
 
 
 CHANNELS = {"realm": "界域", "guild": "公会", "private": "私聊"}
+# 私聊的切换和选中模板只取图标下部与频道名，避开右上角随未读数变化的红色气泡。
 CHAT_TABS = (0, 512, 74, 366)
 CHECK_INTERVAL = 60
 REWARD = "点击矿石后已检测到奖励"
@@ -307,7 +309,7 @@ def collect_mine(tasker, engine, frame, stop_event, report):
 
 
 def watch_mines(tasker, report, stop_event, channels, count=0):
-    engine = OcrEngine.try_create_from_user_profile_languages()
+    engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("系统未启用文字识别，请安装 Windows 中文 OCR。")
     frame = capture(tasker.controller)

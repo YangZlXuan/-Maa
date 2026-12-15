@@ -3,6 +3,7 @@
 import subprocess
 from time import monotonic
 
+from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
 import check_mumu as mumu
@@ -31,7 +32,7 @@ def launch(cancel):
 
 
 def restart(role, cancel, progress):
-    engine = OcrEngine.try_create_from_user_profile_languages()
+    engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("缺少 Windows 中文 OCR，无法核对绑定角色，未重启游戏。")
     check_stop(cancel)

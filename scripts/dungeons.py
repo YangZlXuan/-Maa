@@ -5,6 +5,7 @@ from time import monotonic
 
 import cv2
 from maa.define import Rect
+from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
 from check_mumu import capture, recognize
@@ -222,7 +223,7 @@ def battle(tasker, engine, targets, stop, report, count, claim_rewards, *, first
 
 
 def watch_dungeons(tasker, report, stop_event, targets, *, claim_rewards=False):
-    engine = OcrEngine.try_create_from_user_profile_languages()
+    engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("请安装 Windows 中文 OCR，以便核对副本和难度。")
 

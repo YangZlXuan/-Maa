@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["MaaFw==6.0.0", "numpy", "opencv-python-headless", "winrt-Windows.Media.Ocr", "winrt-Windows.Graphics.Imaging"]
+# dependencies = ["MaaFw==6.0.0", "numpy", "opencv-python-headless", "winrt-Windows.Media.Ocr", "winrt-Windows.Graphics.Imaging", "winrt-Windows.Globalization"]
 # ///
 """本机多开控制台。复用已启动的单开服务，接入新实例时才启动独立进程。"""
 
@@ -50,6 +50,8 @@ def worker_request(item, command="status", data=None):
             raise RuntimeError(result.get("error") or f"实例服务返回 HTTP {response.status}。")
         if command == "status":
             # 已运行的单开版也提供 device，按实际绑定判断能否接管。
+            if index == 0 and result.get("instance") == 0 and result.get("device") == "":
+                raise RuntimeError("单开助手尚未连接 0 号实例，请在单开助手中点击“重新检测”。")
             if result.get("device") != item["device"] or result.get("instance", 0) != index:
                 raise RuntimeError("控制端口与当前设备不一致，已阻止操作。")
             result["logs"] = result["logs"][-1:]
@@ -86,6 +88,7 @@ class Manager:
         self.lock = Lock()
         self.devices = []
         self.error = ""
+        self.ocr_warning = app.check_ocr()
         self.refresh()
 
     def refresh(self):
@@ -99,7 +102,7 @@ class Manager:
     def status(self):
         devices = self.devices
         with ThreadPoolExecutor(max_workers=min(8, len(devices) or 1)) as pool:
-            return {"instances": list(pool.map(describe, devices)), "error": self.error}
+            return {"instances": list(pool.map(describe, devices)), "error": self.error, "ocr_warning": self.ocr_warning}
 
     def control(self, index, command, body):
         if command == "stop":

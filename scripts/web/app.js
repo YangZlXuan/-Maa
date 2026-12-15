@@ -89,9 +89,9 @@ function render() {
     ready || active ? "MuMu 已连接" : "重新检测";
   $("check").dataset.ready = (ready || active) && !disconnected && !recovering;
   $("check").disabled = (locked || fighting) && !disconnected;
-  renderRole($("roleBinding"), state, locked || fighting);
+  renderRole($("roleBinding"), state, locked || fighting || !state.device);
   checkRoleDialog();
-  $("address").textContent = "MuMu  ·  " + state.device;
+  $("address").textContent = "MuMu  ·  " + (state.device || "等待连接 0 号实例");
   if (fromMulti || state.instance) {
     const label = "MuMu " + (state.instance ?? 0);
     $("instanceTitle").textContent = label + " · 任务控制台";
@@ -186,7 +186,9 @@ async function refresh() {
       (state.phase === "running" && !state.watching))) {
       for (const item of options) item.checked = data.selected.includes(item.value);
     }
-    if (!state || data.phase !== state.phase || disconnected) notice(data.error);
+    if (!state || data.phase !== state.phase || data.error !== state.error || disconnected) {
+      notice([data.error, data.ocr_warning].filter(Boolean).join(" "));
+    }
     disconnected = false;
     state = data;
     render();

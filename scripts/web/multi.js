@@ -222,7 +222,7 @@ async function refresh() {
   if (polling) return;
   polling = true;
   try {
-    const {instances, error} = await request("/api/instances");
+    const {instances, error, ocr_warning} = await request("/api/instances");
     offline = false;
     const previous = cards();
     for (const instance of instances) {
@@ -242,8 +242,8 @@ async function refresh() {
     const connected = instances.filter(i => i.state).length;
     const running = instances.filter(i => i.state?.phase === "running" || i.state?.restarting).length;
     $("summary").textContent = `发现 ${instances.length} 台 · 已接入 ${connected} 台 · 运行中 ${running} 台`;
-    $("notice").textContent = error || "";
-    $("notice").hidden = !error;
+    $("notice").textContent = [error, ocr_warning].filter(Boolean).join(" ");
+    $("notice").hidden = !error && !ocr_warning;
     $("empty").hidden = Boolean(instances.length || error);
   } catch (error) {
     offline = true;
