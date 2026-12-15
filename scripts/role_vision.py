@@ -15,10 +15,10 @@ def _read(engine, gray, scale):
 def login_server(engine, frame, server):
     # 服务器名靠右对齐，较长的手填位面名要向左多读几字。
     left = max(0, 389 - 15 * max(0, len(server) - 4))
-    # 动态插画明暗变化很大，按实测白字亮度 226 固定拉伸，避免每帧归一化改变笔画。
+    # 保留缩小后变暗的笔画边缘，纵向多放大一些以分开相邻的横笔。
     label = frame[33:57, left:462].min(axis=2)
-    text = np.clip((label.astype(np.float32) - 152) * 255 / (226 - 152), 0, 255).astype(np.uint8)
-    enlarged = cv2.resize(text, None, fx=2.25, fy=2.5, interpolation=cv2.INTER_CUBIC)
+    text = np.clip((label.astype(np.float32) - 135) * 255 / (226 - 135), 0, 255).astype(np.uint8)
+    enlarged = cv2.resize(text, None, fx=1.75, fy=2.5, interpolation=cv2.INTER_CUBIC)
     return read_text(engine, enlarged)
 
 
@@ -29,7 +29,7 @@ def player_name(engine, frame):
         return ""
     # 只保留昵称白字的范围，避免地图背景和头像干扰短名字。
     text = cv2.copyMakeBorder(label[y:y+h, x:x+w], 8, 8, 8, 8, cv2.BORDER_CONSTANT, value=65)
-    return _read(engine, text, 1.5)
+    return _read(engine, text, 3.5)
 
 
 def _card_text(engine, label, *, nickname=False):
@@ -42,10 +42,10 @@ def _card_text(engine, label, *, nickname=False):
     contours, _ = cv2.findContours(outline, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     mask = cv2.drawContours(np.zeros_like(gray), contours, -1, 255, cv2.FILLED)
     # 位面字较粗，昵称笔画较细，要保留更多边缘灰度。两者的白字亮度均约为 226。
-    low, scale = (100, 1.5) if nickname else (155, 2.5)
+    low, scale = (85, 2.75) if nickname else (155, 2)
     text = np.clip((gray.astype(np.float32) - low) * 255 / (226 - low), 0, 255).astype(np.uint8)
     ink = cv2.bitwise_and(text, mask)[y:y+h, x:x+w]
-    padded = cv2.copyMakeBorder(ink, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=0)
+    padded = cv2.copyMakeBorder(ink, 9, 9, 9, 9, cv2.BORDER_CONSTANT, value=0)
     return _read(engine, padded, scale)
 
 

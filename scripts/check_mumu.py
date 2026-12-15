@@ -55,7 +55,7 @@ def single_input():
             raise SystemExit("0 号控制端口已占用，请在现有助手中操作。") from exc
         yield
 
-# 当前 MuMu 的原始分辨率是 540×960。范围为左上角坐标和宽高。
+# 模板和识别区域统一使用 540×960 竖屏坐标。范围为左上角坐标和宽高。
 REGIONS = {
     "home": (215, 855, 105, 105),
     "menu": (456, 726, 84, 56),
@@ -106,8 +106,12 @@ def capture(controller, *, launching=False):
     frame = job.get()
     if frame is None:
         raise ConnectionError("MuMu 未返回截图。")
+    # 首次截图后才能取得实际尺寸，不能仅凭缩放后的宽高放行其他设备。
+    width, height = controller.resolution
+    if (width, height) not in ((540, 960), (720, 1280)):
+        raise SystemExit(f"游戏画面为 {width}×{height}，请使用 540×960 或 720×1280 竖屏。")
     if frame.shape[:2] != (960, 540):
-        raise SystemExit("模板仅适用于 540×960 竖屏，未继续操作。")
+        raise SystemExit("截图未正确缩放至 540×960，已停止操作。")
     return frame
 
 
@@ -131,8 +135,9 @@ def connect():
     controller = AdbController(ADB, DEVICE, MaaAdbScreencapMethodEnum.Encode, MaaAdbInputMethodEnum.AdbShell)
     if not controller.post_connection().wait().succeeded:
         raise ConnectionError(f"连接 {DEVICE} 失败，请检查 MuMu 实例和本地 ADB。")
-    if not controller.set_screenshot_use_raw_size(True):
-        raise SystemExit("无法启用原始尺寸截图。")
+    # Maa 同时将点击和滑动坐标映射回设备原始尺寸，业务代码无需二次换算。
+    if not controller.set_screenshot_target_short_side(540):
+        raise SystemExit("无法将截图短边设为 540 像素。")
     resource = Resource()
     tasker = Tasker()
     if not resource.post_bundle(RESOURCE).wait().succeeded or not tasker.bind(resource, controller):

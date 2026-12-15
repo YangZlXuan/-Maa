@@ -1,5 +1,6 @@
 """伊格尼斯 540×960 地图。总览白框表示视野，右上角坐标只表示人物。"""
 
+import logging
 from time import monotonic
 
 import cv2
@@ -15,6 +16,30 @@ from weekly_mines import CHANNELS, in_channel
 # 最小缩放的实机总览，每格 8 像素。以游戏格子中心换算，Y 向北递增。
 X_MIN, X_MAX = 10, 333
 Y_MIN, Y_MAX = 10, 188
+logger = logging.getLogger("assistant.food")
+
+
+def team_invite(tasker, frame):
+    # 只认左侧邀请条上成对的“拒绝 / 同意”，不使用头像、昵称或副本名。
+    return recognize(tasker, frame, "food_team_invite", (0, 420, 340, 360), threshold=0.88).hit
+
+
+def wait_for_invite(tasker, frame, stop):
+    """邀请自行消失后返回新画面和暂停时长，不对邀请执行任何操作。"""
+    if not team_invite(tasker, frame):
+        return frame, 0
+    logger.info("食材采集遇到组队邀请，等待邀请自行消失。")
+    start = monotonic()
+    while True:
+        check_stop(stop, 0.5)
+        frame = capture(tasker.controller)
+        if not team_invite(tasker, frame):
+            return frame, monotonic() - start
+
+
+def map_frame(tasker, stop):
+    frame, _ = wait_for_invite(tasker, capture(tasker.controller), stop)
+    return frame
 
 
 def atlas_image():
@@ -56,8 +81,17 @@ def close_overview(tasker, stop):
     check_stop(stop)
     if not tasker.controller.post_click_key(4).wait().succeeded:
         raise ConnectionError("关闭伊格尼斯总览失败。")
-    check_stop(stop, 0.55)
-    return capture(tasker.controller)
+    # 返回动画或消息可能挡住地图。只按一次返回，后续只截图，不重复操作。
+    deadline = monotonic() + 3
+    check_stop(stop, 0.5)
+    while (now := monotonic()) < deadline:
+        frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
+        deadline += paused
+        if on_map(tasker, frame) and monotonic() <= deadline:
+            return frame
+        next_check = min(now + 0.3, deadline)
+        check_stop(stop, max(0, next_check - monotonic()))
+    raise SystemExit("关闭伊格尼斯总览后 3 秒内未确认返回采集地图，停止定位。")
 
 
 def dismiss_teleport(tasker, frame, stop):
@@ -66,43 +100,42 @@ def dismiss_teleport(tasker, frame, stop):
         return None
     check_stop(stop, 0.45)  # 等卡片入场，动画中点空白会被游戏忽略。
     tap(tasker, Rect(240, 808, 60, 24), stop, delay=0.65)
-    frame = capture(tasker.controller)
+    frame = map_frame(tasker, stop)
     if not (overview(tasker, frame) or on_map(tasker, frame)):
         raise SystemExit("已点击传送面板外的空白处，未确认返回地图。")
     return frame
 
 
 def enter(tasker, stop, report):
-    frame = capture(tasker.controller)
+    frame = map_frame(tasker, stop)
     if any(in_channel(tasker, frame, c) for c in CHANNELS):
         tap(tasker, button(tasker, frame, "chat_close", (0, 885, 62, 71)), stop)
-        frame = capture(tasker.controller)
+        frame = map_frame(tasker, stop)
     dismissed = dismiss_teleport(tasker, frame, stop)
     if dismissed is not None:
         frame = dismissed
     if overview(tasker, frame):
-        frame = close_overview(tasker, stop)
-        if on_map(tasker, frame):
-            return frame
+        return close_overview(tasker, stop)
     if on_map(tasker, frame):
         slime = slime_target(tasker, frame)
         if slime:
-            frame = fight_slime(tasker, slime, stop, report)
+            fight_slime(tasker, slime, stop, report, wait_for_invite=wait_for_invite)
         tap(tasker, Rect(68, 925, 10, 10), stop)
         frame = wait_for_map(tasker, stop, report, entering=False)
+        frame, _ = wait_for_invite(tasker, frame, stop)
     if recognize(tasker, frame, "home").hit:
         # 只匹配传送门中部。右上角的红色提醒因角色而异，不应包含在模板内。
         entry = recognize(tasker, frame, "ignis_world", (428, 878, 110, 82)).box
         if entry is None:
             raise SystemExit("未识别到家园右下角的「世界」入口，请检查是否有遮挡。")
         tap(tasker, entry, stop)
-        frame = capture(tasker.controller)
+        frame = map_frame(tasker, stop)
     button(tasker, frame, "ignis_world_open", (428, 878, 110, 82))
     planet = button(tasker, frame, "ignis_planet", (60, 100, 434, 746))
     tap(tasker, planet, stop, delay=1.5)
     for _ in range(32):
         check_stop(stop, 0.25)
-        frame = capture(tasker.controller)
+        frame = map_frame(tasker, stop)
         if on_map(tasker, frame):
             return frame
     raise SystemExit("未确认进入伊格尼斯，已停止食材采集。")
@@ -136,7 +169,7 @@ def swipe(tasker, stop, start, end, duration, settle):
     if not tasker.controller.post_swipe(*start, *end, duration).wait().succeeded:
         raise ConnectionError("拖动伊格尼斯地图失败。")
     check_stop(stop, settle)
-    return capture(tasker.controller)
+    return map_frame(tasker, stop)
 
 
 def focus_column(frame, px, py, small):
@@ -181,7 +214,8 @@ def locate(tasker, atlas, frame, point, stop):
     error = "点击小地图后 3 秒内未识别到伊格尼斯总览，停止定位。"
     check_stop(stop, 0.5)
     while (now := monotonic()) < deadline:
-        frame = capture(tasker.controller)
+        frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
+        deadline += paused
         if overview(tasker, frame) and monotonic() <= deadline:
             try:
                 x, y = camera(atlas, frame)
@@ -214,7 +248,7 @@ def locate(tasker, atlas, frame, point, stop):
         return None
     px, offset = column
     tap(tasker, Rect(px - 4, py - 4, 8, 8), stop, delay=0.26)
-    frame = capture(tasker.controller)
+    frame = map_frame(tasker, stop)
     if not overview(tasker, frame):
         dismissed = dismiss_teleport(tasker, frame, stop)
         if dismissed is not None:
@@ -224,8 +258,6 @@ def locate(tasker, atlas, frame, point, stop):
             return None
         raise SystemExit("选取视野后出现未知界面。")
     frame = close_overview(tasker, stop)
-    if not on_map(tasker, frame):
-        raise SystemExit("未能从伊格尼斯总览返回采集地图。")
     for _ in range(abs(offset)):
         if not on_map(tasker, frame) or slime_target(tasker, frame):
             return frame

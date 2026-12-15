@@ -78,7 +78,8 @@ def login(tasker, engine, role, cancel, progress):
                 continue
             progress("已打开角色列表，正在核对绑定位面和昵称。")
             row = role_vision.find_role(engine, frame, role)
-            tap(tasker, row, cancel, delay=0.8)
+            # 等选角后的登录页稳定，再核对动态背景上的服务器名。
+            tap(tasker, row, cancel, delay=2)
             stage = "核对服务器"
             progress("已选择绑定角色，正在核对登录页服务器。")
             continue
