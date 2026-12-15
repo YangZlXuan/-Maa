@@ -63,14 +63,7 @@ Python 脚本和两个启动文件都在 [scripts/](scripts/)，控制台页面�
 | 炎狱王座、永霜圣堂、黑岩遗迹 | 普通、困难、噩梦、炼狱 |
 | 冰棱尖塔 | 普通、困难 |
 
-其他副本可选 **自定义**，按界域招募链接填写完整名称。点 **添加副本** 可再加一行，合计最多选择 12 组副本和难度。
-
-- **未入队** 时从家园、单人地图或界域聊天开始，助手优先申请最新的匹配招募，跳过灰色链接和自己的分享。确认申请后等 2 秒再查看队伍状态。请先解锁所选副本和难度。
-- **已在队伍中** 时直接等队长。只接受选中的副本和难度。地图切换或队友增减时不根据一帧队旗消失判定离队，确认单人标志稳定显示 2 秒才返回界域。
-- **中途启动** 可直接从邀请、准备、战斗、房间投票或结算接管。准备时只点居中的“准备”。识别到顶部“回合”计数或“副本房间地图”后，等待游戏自动推进，不代为投票。
-- **结算** 时核对副本名和难度。助手接受的邀请只匹配本局目标，中途接管的战斗须匹配已选组合之一。匹配后才计数、点赞并按设置处理奖励。无法核对时停在当前画面。
-- **通关后领取奖励** 默认关闭。勾选后每局使用 1 次已有额度，次数耗尽直接返回，不购买、不补次数。无法确认消耗时会停止并保留画面。
-- 结算后留队连打。入队和每局结束后分别开始等待，1 分 30 秒未开本自动退出队伍。退队或队伍解散后返回界域。手动停止只停止脚本，不会代你退队或结束游戏内战斗。
+可用于刷友情点、带本成就，目前只接入了**伊格尼斯**地图的副本，并且有待测试。
 
 ## 每日采集食材
 
@@ -78,29 +71,8 @@ Python 脚本和两个启动文件都在 [scripts/](scripts/)，控制台页面�
 
 每轮从路线起点开始扫描，上一轮结束后立即开始下一轮。运行概览显示当前轮次、本轮已扫描视野和累计采集次数。手动停止或报错会取消剩余轮次。
 
-看到“今天已经采集很多普通食材了，把它们留给更需要的人吧”等上限提示时，助手只跳过刚点击的食材种类，本次任务的后续轮次也会跳过。上限提示不计入采集次数，三种都达到上限时提前结束。重新启动任务后会重新判断各类食材的限额。
+目前只接入了**伊格尼斯**地图的食材
 
-助手从世界进入伊格尼斯，用实测的[地图总览](resource/ignis.png)定位视野。地图地形范围约为 X 10–333、Y 10–188。助手在浅色可通行区域及边缘逐行往返，横向约 4 格、纵向 5 格，换行和采集后重新校准。右上显示的是人物坐标，拖动视野时它不会跟着变。
-
-发现提示会显示“冰冻海虾”“火龙果”或“冰晶果”。采集冰晶果时，食材外观和掉落名称都固定为“冰晶果”，只从奖励飘字读取数量。其他食材仍按奖励飘字记录名称和数量，区分“火龙果”和“多汁火龙果”。
-
-MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆时优先处理奇遇。误点建筑打开“传送”面板时，助手会点外部空白处取消并继续下一处。遇到未知弹窗或无法定位时会停止。个别被遮挡的视野可能跳过，扫描一轮无法保证采满每日额度。
-
-只有读到采集奖励才计数。运行日志显示采集时间，最近一次时间也会显示在食材卡片上。本地采集记录 `logs/food.csv` 按本机时间保存日期、地图、食材外观、掉落和人物坐标。坐标被挡时对应两列留空。体力采金矿和聊天大矿监视需要单独启动。
-
-## 采集金矿
-
-在家园、地图或界域、公会、私聊界面，点击控制台的 **采集金矿**。如果正在监视每周大矿，请先停止监视。每次点击只采一轮，使用本轮开始时的可用体力，每次 5 点。体力不足 5 点时不启动。助手不会购买罗拉、补充体力、使用委托卷轴或分享矿石。
-
-助手从家园的罗拉加号进入，只点“购买罗拉”窗口上方的物品图标，选择“伊格尼斯金矿挖掘”。进入地图后通过齿轮选择最大次数，核对金矿图标、次数和预计体力消耗后才开始托管。金矿进度根据体力变化估算，只统计普通采集。战后托管中断或本轮采完时，助手还会寻找同屏有倒计时、采集条满格的大金矿，避免打断普通托管。
-
-## 星光史莱姆奇遇
-
-助手连接游戏后自动守候，横幅会显示当前状态。手动打怪、采矿、委托托管和采集大矿时，助手会优先点击地图上可攻击的彩色史莱姆，跳过带灰色禁止标记的目标。如果停在备战画面，助手会核对星光史莱姆后点击“开始战斗”，识别并关闭奇遇奖励页，再确认回到地图。奇遇不计入采集或委托次数。
-
-战后，助手观察原任务进度 3 秒。游戏已自行继续就等待完成。确认任务未完成且进度停滞时，委托打怪和材料采集按原目标的默认剩余数量恢复，金矿最多恢复本轮剩余次数。每周大矿会按战后的画面重新定位尚未确认采完的矿石。手动开启的托管没有交给助手的目标次数，助手只处理奇遇，不会代你重新发起耗体力的操作。
-
-委托进度达标或识别到大矿采集奖励后，助手会留在地图多观察 3 秒。请保持游戏在 MuMu 内的前台，聊天、弹窗等遮住地图时无法识别奇遇。单独守候不会主动打普通怪或发起采矿。若显示守候暂停，请检查模拟器和游戏画面后点击右上角重新检测。
 
 ## 每周采集大矿
 
@@ -110,13 +82,6 @@ MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆�
 
 公会和私聊默认都勾选，可单独取消。开启后每 60 秒依次检查已勾选的公会、私聊，再回到界域并更新“上次巡查”时间。两项都取消时只监视界域。想调整频道时，先停止监视再重新选择。
 
-公会和私聊每轮各优先处理一条可用分享。私聊检查当前会话和顶部可见的其他已打开会话，不打开联系人列表，不发送消息。切换频道可能使未读消息变为已读。
-
-助手查找其他玩家分享的大铁矿、大金矿和大砂矿。只点绿色矿石链接，忽略自己的分享、灰色旧矿和组队邀请。确认前往后，助手会优先处理彩色史莱姆，寻找有倒计时和剩余采集次数条的大矿。首处大矿在视野外时会点击屏幕边缘的矿石指引。
-
-同屏有多处大矿时，助手会逐处采集，两格或三格矿只剩一格也可采。每次确认奖励后观察 3 秒，再从新画面选择下一处，跳过已采位置。一次分享最多采集首次点击矿石时识别到的大矿数量。若上一笔奖励仍未消退、采集结果未确认或没有其他可采大矿，就返回聊天继续监视。助手不会对普通矿启动托管。
-
-“点击分享”只统计本次监视中点击过的链接。矿石可能在途中被采走。[官方维护公告](https://www.taptap.cn/moment/762731378201591966)公布的每周上限为 50 次，以游戏实际提示为准。助手使用本机 Windows 中文文字识别读取游戏提示，识别到周上限时停止。遇到未知确认框会停止并保留画面。
 
 ## 角色绑定与自动重启
 
@@ -128,25 +93,22 @@ MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆�
 2. 登录页稳定 1 秒后打开右上角“服务器”。若 3 秒后仍能同时识别“服务器”和“点击任意处开始游戏”，最多补点一次“服务器”。已经显示角色列表时直接核对当前可见角色，服务器和昵称同时匹配且唯一才会选择。
 3. 回到登录页后再次核对服务器，进入家园或地图并等画面稳定 3 秒后核对昵称。选角和进入游戏都只点击一次。核对失败、游戏提示登录验证失败、安卓提示游戏无响应或登录流程超过 3 分钟时，助手会停止并显示原因。当前按 540×960 竖屏适配，已实测四字服务器名，较长名称会向左扩展识别范围。生僻字或特殊符号可能无法通过文字识别。
 
-## 中断恢复和诊断
+## 项目声明
 
-大矿监视中，界域、公会或私聊没有及时打开时，助手会重新截图定位。连接、截图或输入通道报错时会尝试重连。恢复后保留本轮的大矿点击数、运行时长和频道选择，从界域继续每分钟巡查。
+本项目为个人开发的免费项目，源代码公开，旨在学习和交流图像识别、自动化操作及 Python 程序开发技术。
 
-游戏进程退出并回到 MuMu 桌面时，已绑定的实例也可按上述流程恢复。若游戏仍在安卓后台、前台是其他应用或分辨率不符，助手会停止并提示检查。副本、领奖、委托、食材和金矿任务中断后不会自动重启或重跑。
+**本项目永久免费，禁止任何形式的未经授权的商业售卖行为。**
 
-点击“运行日志”右侧的下载图标可获取当前诊断日志。文件保存在 `logs/diagnostics.log`，每份约 2 MiB，另保留两份历史文件。记录包含时间、设备、执行步骤、频道识别状态、错误位置和恢复结果，不保存聊天正文或截图。清空控制台日志不会删除诊断文件。
+## 免责声明
 
-## 停止与后台运行
+- 请使用者自行遵守相关法律法规及游戏用户协议。
+- 使用本项目可能存在账号封禁、游戏资源损失等风险，请使用者自行评估。
+- 本项目按现状提供，不保证功能的稳定性、准确性及持续可用性。
+- 本声明仅适用于原作者有权授权的内容，第三方开源组件遵循各自的许可证。
 
-任务运行时请勿手动操作同一个模拟器。关闭浏览器标签不会停止任务。点击“停止执行”“停止采集”或“停止监视”仅停止对应脚本，已开启的游戏内托管仍可能继续，史莱姆自动守候也会继续。关闭助手启动窗口即可退出本地服务并停止守候。
+## 特别提醒
 
-本项目适配 MuMu 的 540 × 960 竖屏画面。命令行入口 `uv run scripts/claim_rewards.py` 会在 0 号实例执行全部四项。第三方自动化可能带来游戏账号风险。
+**本项目免费提供，如果你通过付费渠道获得了本项目，请注意甄别，谨防上当受骗。**
 
-<details>
-<summary>界面插画与生成提示词</summary>
+Copyright © 2026 YangZlXuan. All Rights Reserved.
 
-横幅位于 [scripts/web/adventure.png](scripts/web/adventure.png)，由内置 image_gen 工具生成。任务图标为本地 SVG。
-
-> Use case: illustration-story. A high-end hand painted 2D JRPG key visual for a very WIDE horizontal panoramic PC app header. Landscape format, aspect 3:1 or wider, full bleed edge to edge, NO text or UI. A sun-drenched lush green fantasy valley nestled between rolling forested jade hills beneath turquoise blue sky and white fluffy clouds, a charming distant white stone castle town with a cluster of pointed orange roofs and towers at 62% across the landscape. In the near foreground at 81% across the banner, a SINGLE very charming little orange fox traveler mascot seen in three-quarter back view, soft russet ears with black tips, fluffy curled white-tipped tail, billowing dark forest green hooded cloak and detailed chestnut leather hiking backpack with little rolled-up pale parchment map lashed on top, sitting on a grassy ledge among yellow flowers, gazing left at the town. Its big ears, head, backpack and tail clearly visible in silhouette against the bright valley. Branches and foreground leaves frame the edges. LEFTMOST 40 PERCENT IS VERY DARK FOREST GREEN shadowy woodland, quiet negative space for overlay copy that will be added later. The scene brightens towards the center with a lovely soft transition. Very important: the final use is an ultrawide 5:1 horizontal strip so fit all important visual features INCLUDING the fox's ears and lower body and castle towers WITHIN THE MIDDLE 50 PERCENT OF THE IMAGE HEIGHT, leave lots of extra sky and grass for cropping. The fox should occupy about 17% of full image width, centered vertically. Crisply inked, beautiful anime-style hand-drawn watercolor and gouache background, stylized flattened shapes, sharp details, rich ambient occlusion, atmospheric depth, vibrant sunlit yellow greens, warm late morning light. Original setting and original character. No lettering, no typography, no icon, no watermark, no interface, no logos, no other characters, no border, no 3D render.
-
-</details>

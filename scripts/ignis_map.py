@@ -108,6 +108,10 @@ def enter(tasker, stop, report):
     raise SystemExit("未确认进入伊格尼斯，已停止食材采集。")
 
 
+class ViewNotAligned(SystemExit):
+    """总览画面与底图无法对齐。"""
+
+
 def camera(atlas, frame, small=False):
     # 去除四周按钮，先缩小搜索整图，再在原图上精确对齐，避免逐次累积拖动误差。
     patch = frame[198:762, 48:492]
@@ -120,8 +124,10 @@ def camera(atlas, frame, small=False):
     x, y = max(x * 4 - 9, 0), max(y * 4 - 9, 0)
     area = atlas[y:y + h + 18, x:x + w + 18]
     score, _, (i, j), _ = cv2.minMaxLoc(cv2.matchTemplate(area, patch, cv2.TM_SQDIFF_NORMED))
-    if score > 0.08 or patch.std() < 10:
-        raise SystemExit("无法将当前视野与伊格尼斯总览对齐，请检查地图是否已解锁。")
+    contrast = patch.std()
+    if score > 0.08 or contrast < 10:
+        raise ViewNotAligned(f"无法将当前视野与伊格尼斯总览对齐（匹配误差 {score:.3f}，"
+                             f"像素标准差 {contrast:.1f}），请检查地图是否被遮挡或尚未解锁。")
     return x + i + w // 2, y + j + h // 2
 
 
@@ -169,19 +175,23 @@ def locate(tasker, atlas, frame, point, stop):
     """换行、跨区域或采集返回时，先用总览重新定位目标视野。"""
     if not on_map(tasker, frame):
         raise SystemExit("食材扫描已离开地图，未继续拖动。")
-    # 动画或消息可能暂时遮住总览。只点一次，后续只重新截图。
+    # 标题可能先于地图出现。只点一次，在同一个 3 秒窗口内等到视野能对齐。
     tap(tasker, Rect(439, 125, 12, 12), stop, delay=0)
     deadline = monotonic() + 3
+    error = "点击小地图后 3 秒内未识别到伊格尼斯总览，停止定位。"
     check_stop(stop, 0.5)
     while (now := monotonic()) < deadline:
         frame = capture(tasker.controller)
         if overview(tasker, frame) and monotonic() <= deadline:
-            break
+            try:
+                x, y = camera(atlas, frame)
+                break
+            except ViewNotAligned as exc:
+                error = str(exc)
         next_check = min(now + 0.3, deadline)
         check_stop(stop, max(0, next_check - monotonic()))
     else:
-        raise SystemExit("点击小地图后 3 秒内未识别到伊格尼斯总览，停止定位。")
-    x, y = camera(atlas, frame)
+        raise SystemExit(error)
     tx, ty = point
     # 头像会盖住缩放滑轨的起点或终点。始终保持打开总览时的默认倍率，只在中间平移。
     # 默认倍率每格 12 像素，底图每格 8 像素。拖动含惯性，取屏幕距离的一半再重新定位。
