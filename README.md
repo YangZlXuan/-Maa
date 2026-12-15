@@ -1,9 +1,11 @@
 # 杖剑助手
 
+Python 脚本和两个启动文件都在 [scripts/](scripts/)，控制台页面在 [scripts/web/](scripts/web/)。以下命令均从项目根目录运行。识别素材和运行记录仍使用根目录下的 `resource/` 和 `logs/`。
+
 ## 多开管理
 
 1. 在 MuMu 多开器中启动各个实例，把《杖剑传说》留在各自的安卓前台。每台都使用 **540×960 竖屏**，Windows 下可以最小化。
-2. 双击 [启动多开助手.cmd](启动多开助手.cmd)，或在项目目录执行 `uv run multi.py`。打开[多开管理](http://127.0.0.1:17634/)后，核对每张卡片上的 MuMu 编号、设备名和 ADB 地址。设备名取自 MuMu。角色绑定只用于自动重启登录，手动启动任务前仍需核对当前角色。
+2. 双击 [scripts/启动多开助手.cmd](scripts/启动多开助手.cmd)，或执行 `uv run scripts/multi.py`。打开[多开管理](http://127.0.0.1:17634/)后，核对每张卡片上的 MuMu 编号、设备名和 ADB 地址。设备名取自 MuMu。角色绑定只用于自动重启登录，手动启动任务前仍需核对当前角色。
 3. 已运行的单开助手会保留原任务和进度。其他实例点 **接入设备** 后开始检测并守候星光史莱姆。新增实例时点 **重新发现设备**。
 4. 在各自卡片选择领奖、每周大矿、每日食材、金矿托管或大佬带副本，单独启动或点 **全部启动**。批量操作只启动已接入、已配置且满足条件的空闲设备。涉及委托、金矿或副本领奖时会列出可能消耗的资源。刷新页面会清空尚未启动的选择。
 5. **详情与日志** 打开该台的完整控制台。单独停止只影响该台。**全部停止** 先列出要停止的任务，其中包括已接入的原单开任务。食材任务停止后，从页面再次启动会从头扫描。
@@ -18,7 +20,7 @@
 
 ## 单开与领奖
 
-在 MuMu 打开《杖剑传说》。双击 **启动助手.cmd** 打开[本机控制台](http://127.0.0.1:17635/)，也可以在项目目录运行 `uv run app.py`。首次运行时 uv 会安装依赖。助手启动后自动守候星光史莱姆。自动领奖前请回到家园并关闭弹窗。
+在 MuMu 打开《杖剑传说》。双击 [scripts/启动助手.cmd](scripts/启动助手.cmd) 打开[本机控制台](http://127.0.0.1:17635/)，也可以运行 `uv run scripts/app.py`。首次运行时 uv 会安装依赖。助手启动后自动守候星光史莱姆。自动领奖前请回到家园并关闭弹窗。
 
 1. 右上角显示“MuMu 已连接”后，勾选要执行的任务。点击连接状态可以重新检测。
 2. 点击“开始执行”。助手按日常、周常、委托、成就的顺序检查所选页签，完成一轮后返回家园。MuMu 可以最小化。
@@ -62,9 +64,11 @@
 
 助手从世界进入伊格尼斯，用实测的[地图总览](resource/ignis.png)定位视野。地图地形范围约为 X 10–333、Y 10–188。助手在浅色可通行区域及边缘逐行往返，横向约 4 格、纵向 5 格，换行和采集后重新校准。右上显示的是人物坐标，拖动视野时它不会跟着变。
 
-地图上的冰块和红花在发现提示中分别显示为“冰冻海虾”和“火龙果”，蓝花沿用原名。实际掉落按奖励飘字记录，区分“火龙果”和“多汁火龙果”。MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆时优先处理奇遇。误点建筑打开“传送”面板时，助手会点外部空白处取消并继续下一处。遇到未知弹窗或无法定位时会停止。个别被遮挡的视野可能跳过，扫描一轮无法保证采满每日额度。
+发现提示会显示“冰冻海虾”“火龙果”或“冰晶果”。采集冰晶果时，食材外观和掉落名称都固定为“冰晶果”，只从奖励飘字读取数量。其他食材仍按奖励飘字记录名称和数量，区分“火龙果”和“多汁火龙果”。
 
-只有读到采集奖励才计数。运行日志显示采集时间，最近一次时间也会显示在食材卡片上。本地采集记录 `logs/food.csv` 按本机时间保存日期、地图、食材外观、识别到的掉落和人物坐标。坐标被挡时对应两列留空。体力采金矿和聊天大矿监视需要单独启动。
+MaaFramework 的绿色掩码会忽略模板中的背景。遇到星光史莱姆时优先处理奇遇。误点建筑打开“传送”面板时，助手会点外部空白处取消并继续下一处。遇到未知弹窗或无法定位时会停止。个别被遮挡的视野可能跳过，扫描一轮无法保证采满每日额度。
+
+只有读到采集奖励才计数。运行日志显示采集时间，最近一次时间也会显示在食材卡片上。本地采集记录 `logs/food.csv` 按本机时间保存日期、地图、食材外观、掉落和人物坐标。坐标被挡时对应两列留空。体力采金矿和聊天大矿监视需要单独启动。
 
 ## 采集金矿
 
@@ -116,12 +120,12 @@
 
 任务运行时请勿手动操作同一个模拟器。关闭浏览器标签不会停止任务。点击“停止执行”“停止采集”或“停止监视”仅停止对应脚本，已开启的游戏内托管仍可能继续，史莱姆自动守候也会继续。关闭助手启动窗口即可退出本地服务并停止守候。
 
-本项目适配当前 MuMu 实例的 540 × 960 竖屏画面。ADB 路径和设备地址在 `check_mumu.py` 中。原命令行入口 `uv run claim_rewards.py` 仍会执行全部四项。第三方自动化可能带来游戏账号风险。
+本项目适配当前 MuMu 实例的 540 × 960 竖屏画面。ADB 路径和设备地址在 [scripts/check_mumu.py](scripts/check_mumu.py) 中。命令行入口 `uv run scripts/claim_rewards.py` 会执行全部四项。第三方自动化可能带来游戏账号风险。
 
 <details>
 <summary>界面插画与生成提示词</summary>
 
-横幅位于 [web/adventure.png](web/adventure.png)，由内置 image_gen 工具生成。任务图标为本地 SVG。
+横幅位于 [scripts/web/adventure.png](scripts/web/adventure.png)，由内置 image_gen 工具生成。任务图标为本地 SVG。
 
 > Use case: illustration-story. A high-end hand painted 2D JRPG key visual for a very WIDE horizontal panoramic PC app header. Landscape format, aspect 3:1 or wider, full bleed edge to edge, NO text or UI. A sun-drenched lush green fantasy valley nestled between rolling forested jade hills beneath turquoise blue sky and white fluffy clouds, a charming distant white stone castle town with a cluster of pointed orange roofs and towers at 62% across the landscape. In the near foreground at 81% across the banner, a SINGLE very charming little orange fox traveler mascot seen in three-quarter back view, soft russet ears with black tips, fluffy curled white-tipped tail, billowing dark forest green hooded cloak and detailed chestnut leather hiking backpack with little rolled-up pale parchment map lashed on top, sitting on a grassy ledge among yellow flowers, gazing left at the town. Its big ears, head, backpack and tail clearly visible in silhouette against the bright valley. Branches and foreground leaves frame the edges. LEFTMOST 40 PERCENT IS VERY DARK FOREST GREEN shadowy woodland, quiet negative space for overlay copy that will be added later. The scene brightens towards the center with a lovely soft transition. Very important: the final use is an ultrawide 5:1 horizontal strip so fit all important visual features INCLUDING the fox's ears and lower body and castle towers WITHIN THE MIDDLE 50 PERCENT OF THE IMAGE HEIGHT, leave lots of extra sky and grass for cropping. The fox should occupy about 17% of full image width, centered vertically. Crisply inked, beautiful anime-style hand-drawn watercolor and gouache background, stylized flattened shapes, sharp details, rich ambient occlusion, atmospheric depth, vibrant sunlit yellow greens, warm late morning light. Original setting and original character. No lettering, no typography, no icon, no watermark, no interface, no logos, no other characters, no border, no 3D render.
 

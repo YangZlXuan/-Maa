@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["MaaFw==6.0.0", "numpy", "opencv-python-headless", "winrt-Windows.Media.Ocr", "winrt-Windows.Graphics.Imaging"]
 # ///
-"""运行 uv run app.py，在本机浏览器中操作杖剑助手。"""
+"""在项目根目录运行 uv run scripts/app.py，在本机浏览器中操作杖剑助手。"""
 
 import argparse
 import json
@@ -12,7 +12,6 @@ import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
 from threading import Event, Lock, Thread
 
 import check_mumu
@@ -25,12 +24,12 @@ import role_binding
 import weekly_mines
 from check_mumu import capture, connect, recognize
 from dungeon_links import DIFFICULTIES
+from project_paths import LOGS, WEB
 
 
 ADDRESS = check_mumu.DEFAULT_ADDRESS
 URL = f"http://{ADDRESS[0]}:{ADDRESS[1]}"
-WEB = Path(__file__).parent / "web"
-DIAGNOSTICS = WEB.parent / "logs" / "diagnostics.log"
+DIAGNOSTICS = LOGS / "diagnostics.log"
 logger = logging.getLogger("assistant")
 RECOVERY_DELAYS = (2, 5, 10)
 BUSY = {"checking", "running", "stopping"}
@@ -60,7 +59,7 @@ def configure_instance(index, device):
     ADDRESS = instance_address(index)
     URL = f"http://{ADDRESS[0]}:{ADDRESS[1]}"
     check_mumu.DEVICE = device
-    folder = WEB.parent / "logs"
+    folder = LOGS
     if index:
         folder /= f"mumu-{index}"
     DIAGNOSTICS = folder / "diagnostics.log"

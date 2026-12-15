@@ -4,8 +4,9 @@ import cv2
 import numpy as np
 from maa.define import Rect
 
-from check_mumu import RESOURCE, capture, recognize
+from check_mumu import capture, recognize
 from claim_rewards import button, check_stop, fight_slime, on_map, slime_target, tap, wait_for_map
+from project_paths import RESOURCE
 from weekly_mines import CHANNELS, in_channel
 
 

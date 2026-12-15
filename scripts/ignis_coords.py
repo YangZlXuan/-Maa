@@ -1,13 +1,13 @@
 """读取 540 × 960 地图小地图下方的坐标，标点或数字被遮挡时返回 None。"""
 
-from pathlib import Path
-
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from project_paths import RESOURCE
+
 
 # 实机坐标栏的 0 至 9 字形，均高 13 像素。数字 1 比其余数字窄。
-_DIGITS = np.load(Path(__file__).parent / "resource" / "ignis_digits.npy").astype(np.float32)
+_DIGITS = np.load(RESOURCE / "ignis_digits.npy").astype(np.float32)
 
 
 def _normalize(rows):

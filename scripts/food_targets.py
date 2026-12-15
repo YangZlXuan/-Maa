@@ -4,11 +4,13 @@ from maa.define import Rect
 from maa.pipeline import JTemplateMatch
 
 
+ICE_FRUIT = "冰晶果"
+
 # 绿色部分不参与匹配，只比对冰块内部的纹理和花瓣，避开背景、光圈及粒子动画。
 FOODS = (
     ("冰冻海虾", "food_ice.png", 0.81),
     ("火龙果", "food_red.png", 0.66),
-    ("蓝花", "food_blue.png", 0.60),
+    (ICE_FRUIT, "food_blue.png", 0.60),
 )
 
 

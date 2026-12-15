@@ -4,5 +4,6 @@
 function foodLogText(message) {
   return message.replace("发现红花，", "发现火龙果，")
     .replace("发现冰块，", "发现冰冻海虾，")
+    .replace("发现蓝花，", "发现冰晶果，")
     .replace("已采集汁火龙果 ×", "已采集多汁火龙果 ×");
 }

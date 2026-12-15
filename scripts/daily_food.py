@@ -4,19 +4,19 @@ import csv
 import logging
 import re
 import time
-from pathlib import Path
 
 from winrt.windows.media.ocr import OcrEngine
 
 import ignis_map
 from check_mumu import capture
 from claim_rewards import check_stop, fight_slime, on_map, slime_target, tap
-from food_targets import FOODS, targets
+from food_targets import FOODS, ICE_FRUIT, targets
 from ignis_coords import position
+from project_paths import LOGS
 from weekly_mines import read_text
 
 
-HISTORY = Path(__file__).parent / "logs" / "food.csv"
+HISTORY = LOGS / "food.csv"
 logger = logging.getLogger("assistant.food")
 
 
@@ -42,7 +42,7 @@ def record(stamp, kind, reward, coords):
         writer.writerow([stamp, "伊格尼斯", kind, reward, *(coords or ("", ""))])
 
 
-def result(engine, frame):
+def result(engine, frame, kind):
     # 只读角色上方的奖励飘字，避免聊天、地名及体力数字干扰。
     text = read_text(engine, frame[223:360, 74:466, 1].copy())
     # 实机用“今天已经采集很多普通食材了，把它们留给更需要的人吧”提示限额。
@@ -55,10 +55,14 @@ def result(engine, frame):
         return "上限"
     if "已被采集" in text or "已被其他" in text or "已消失" in text:
         return "失效"
-    drop = re.search(r"([一-龥]{2,9})[xX×]([124lI])(?!\d)", text)
+    # 冰晶果的掉落名固定为采集目标，只需从奖励飘字确认数量。
+    name_pattern = "" if kind == ICE_FRUIT else r"[一-龥]{2,9}"
+    drop = re.search(rf"({name_pattern})[xX×]([124lI])(?!\d)", text)
     if drop:
+        name = drop[1] or kind
         # 奖励飘字偶尔漏掉首字“多”，普通火龙果仍保留原名。
-        name = "多汁火龙果" if drop[1] == "汁火龙果" else drop[1]
+        if name == "汁火龙果":
+            name = "多汁火龙果"
         amount = "1" if drop[2] in "lI" else drop[2]
         return f"{name} ×{amount}"
     return ""
@@ -81,7 +85,7 @@ def gather(tasker, engine, kind, box, stop, report, count):
         stamp = time.strftime("%Y-%m-%d %H:%M:%S")
         if slime:
             fight_slime(tasker, slime, stop, report)
-        reward = result(engine, frame)
+        reward = result(engine, frame, kind)
         if reward == "上限":
             report("food", "running", count, f"{kind}已达到采集上限，本次任务后续跳过这一类。")
             return count, "上限"

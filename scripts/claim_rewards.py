@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["MaaFw==6.0.0", "numpy"]
 # ///
-"""在家园运行 uv run claim_rewards.py。委托会交出已有材料，只用当日免费额度。"""
+"""在家园时，从项目根目录运行 uv run scripts/claim_rewards.py。委托会交出已有材料，只用当日免费额度。"""
 
 from threading import Event
 from time import monotonic

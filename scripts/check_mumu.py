@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["MaaFw==6.0.0"]
 # ///
-"""从《杖剑传说》家园运行 uv run check_mumu.py。加 --click 可打开日常任务再返回。"""
+"""在《杖剑传说》家园时，从项目根目录运行 uv run scripts/check_mumu.py。加 --click 可打开日常任务再返回。"""
 
 import argparse
 import re
@@ -18,11 +18,12 @@ from maa.pipeline import JTemplateMatch
 from maa.resource import Resource
 from maa.tasker import Tasker
 
+from project_paths import RESOURCE
+
 
 ADB = Path(r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
 DEVICE = "127.0.0.1:16384"
 DEFAULT_ADDRESS = ("127.0.0.1", 17635)
-RESOURCE = Path(__file__).parent / "resource"
 GAME_PACKAGE = "com.leiting.zjcs"
 MUMU_DESKTOP = "app.lawnchair"
 
