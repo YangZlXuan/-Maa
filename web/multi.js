@@ -7,7 +7,8 @@ const phases = {
   stopped: "已停止", done: "已完成", error: "需检查"
 };
 const slime = {checking: "检测中", watching: "守候中", fighting: "优先攻击中", error: "已暂停"};
-const modes = {food: "每日采集食材", gold: "金矿托管", mines: "每周采集大矿"};
+const modes = {food: "每日采集食材", gold: "金矿托管", mines: "每周采集大矿", dungeons: "大佬带副本"};
+const tasks = ["start", "food", "gold", "mines", "dungeons"];
 const channels = {realm: "界域", guild: "公会", private: "私聊"};
 let offline = true;
 let polling = false;
@@ -37,6 +38,9 @@ function plan(card) {
     data.channels = ["realm", ...checked(".channels")];
   } else if (command === "food") {
     data = {map: "ignis", loops: card.querySelector(".food-loops").valueAsNumber};
+  } else if (command === "dungeons") {
+    data = card.dungeonPlan ?? {targets: [], claim_rewards: false};
+    if (data.claim_rewards) cost = "副本通关后领奖，每次扣 1 次当日额度，不购买";
   } else if (command === "gold") {
     data.use_stamina = true;
     cost = "采金矿，用完当前可用体力";
@@ -59,6 +63,10 @@ function describe(state) {
     const names = state.mine_channels.map(c => channels[c]).join("、");
     return [modes.mines, `${names} · 点击分享 ${state.hits} 次`];
   }
+  if (state.watching === "dungeons") {
+    const selection = dungeonSummary(state.dungeon_targets, state.dungeon_claim_rewards);
+    return [modes.dungeons, `确认通关 ${state.hits} 次 · ${selection}`];
+  }
   const results = Object.values(state.results);
   if (state.phase === "running" || results.length) {
     const done = results.filter(item => item.status === "done").length;
@@ -73,22 +81,24 @@ function render(card) {
   const find = selector => card.querySelector(selector);
   const {index, name, device, state, url, error} = card.instance;
   const phase = state?.phase;
-  const active = phase === "running" || phase === "checking" || state?.recovery > 0;
+  const restarting = state?.restarting && phase !== "stopping";
+  const active = phase === "running" || phase === "checking" || state?.recovery > 0 || restarting;
   const fighting = state?.slime_status === "fighting";
   const {command, data, cost} = plan(card);
-  const check = !active && (phase === "error" || state?.slime_status === "error" ||
+  const check = !active && ((phase === "error" && command !== "dungeons") || state?.slime_status === "error" ||
     (command === "start" && !state?.ready));
   const noPages = command === "start" && !data.pages.length;
   const invalidLoops = command === "food" && !find(".food-loops").validity.valid;
+  const noDungeons = command === "dungeons" && !data.targets.length;
   const [task, metric, done, total] = describe(state);
   const elapsed = state?.elapsed || 0;
   const last = state?.logs.at(-1);
-  card.dataset.phase = offline || error ? "error" : phase || "offline";
+  card.dataset.phase = offline || error ? "error" : restarting ? "checking" : phase || "offline";
   find(".number").textContent = String(index).padStart(2, "0");
   find("h3").textContent = name || "MuMu " + index;
   find(".address").textContent = device;
   find(".phase").textContent = offline ? "服务离线" : error ? "连接异常" :
-    state?.recovery ? "恢复中" : phases[phase] || "未接入";
+    restarting ? "重启游戏中" : state?.recovery && phase !== "stopping" ? "恢复中" : phases[phase] || "未接入";
   find(".task").textContent = task;
   find(".metric").textContent = metric;
   find("time").textContent = elapsed ? Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0") : "";
@@ -106,21 +116,28 @@ function render(card) {
   find(".failure").textContent = failure || "";
 
   const locked = offline || card.pending || phase === "stopping";
+  renderRole(find(".role-binding"), state, locked || active || fighting || error);
   find(".settings").hidden = !state || active || phase === "stopping";
   find(".settings").disabled = locked || fighting;
   find(".pages").hidden = command !== "start";
   find(".scrolls").hidden = command !== "start" || !data.pages.includes("commission");
   find(".channels").hidden = command !== "mines";
   find(".loop-setting").hidden = command !== "food";
+  find(".dungeon-setting").hidden = command !== "dungeons";
+  find(".dungeon-setting button").textContent = card.dungeonPlan ? "修改副本" : "选择副本";
+  find(".dungeon-setting span").textContent = card.dungeonPlan ?
+    dungeonSummary(card.dungeonPlan.targets, card.dungeonPlan.claim_rewards) : "";
   const button = find(".primary");
   button.classList.toggle("stop", active);
   button.textContent = card.pending ? "处理中…" : phase === "stopping" ? "停止中" : !state ? "接入设备" :
-    active ? "停止任务" : check ? "重新检测" : "启动任务";
-  button.disabled = locked || Boolean(state && !active && (fighting || (!check && (!command || noPages || invalidLoops))));
+    restarting ? "停止恢复" : active ? "停止任务" : check ? "重新检测" : "启动任务";
+  button.disabled = locked || Boolean(state && !active && (fighting || (!check && (!command || noPages || invalidLoops || noDungeons))));
   find(".hint").textContent = !state || active || phase === "stopping" ? "" :
     fighting ? "正在处理星光史莱姆，战后可启动任务。" :
     check ? (command === "start" && !state.ready ? "请回到家园，关闭弹窗后重新检测。" : "请检查游戏画面后重新检测。") :
     noPages ? "请至少选择一项奖励。" :
+    noDungeons ? "请先选择要加入的副本和难度。" :
+    command === "dungeons" ? cost || "从当前画面接管，队长 3 分钟未开本自动退队。" :
     invalidLoops ? "循环次数请输入 1 到 999 之间的整数。" :
     command === "food" ? "每轮扫描完整路线，全部食材达到采集上限时提前结束。" : cost;
   card.command = !state ? "connect" : active ? "stop" : check ? "check" : command;
@@ -128,7 +145,7 @@ function render(card) {
 
 function eligible(action) {
   return cards().filter(card => !card.querySelector(".primary").disabled &&
-    (action === "stop" ? card.command === "stop" : ["start", "food", "gold", "mines"].includes(card.command)));
+    (action === "stop" ? card.command === "stop" : tasks.includes(card.command)));
 }
 
 function updateButtons() {
@@ -160,10 +177,11 @@ async function run(targets) {
     try {
       const result = await request(`/api/${index}/${command}`, body);
       if (!result.ok) throw new Error(result.error || "未确认执行结果，请检查设备状态。");
-      if (["start", "food", "gold", "mines"].includes(command)) {
+      if (tasks.includes(command)) {
         // 已启动的任务退出批量选择，完成后不会被下一次“全部启动”重复执行。
         card.querySelector(".plan").value = "";
         card.querySelector(".scrolls").value = "free";
+        card.dungeonPlan = null;
       }
     } catch (error) {
       card.failure = error.message;
@@ -176,8 +194,17 @@ async function run(targets) {
 
 function createCard() {
   const card = $("deviceCard").content.firstElementChild.cloneNode(true);
+  const roleButton = card.querySelector(".role-binding");
+  roleButton.onclick = () => chooseRole(roleButton, card.instance.state, card.instance.index);
+  card.dungeonPlan = null;
+  const dungeonButton = card.querySelector(".dungeon-setting button");
+  dungeonButton.onclick = () => chooseDungeons(dungeonButton, card.dungeonPlan, selection => {
+    card.dungeonPlan = selection;
+    card.onchange();
+  }, card.instance.index);
   card.querySelector(".primary").onclick = () => run([card]);
   card.onchange = () => {
+    if (card.querySelector(".plan").value !== "dungeons") card.dungeonPlan = null;
     if (!card.querySelector('[value="commission"]').checked || card.querySelector(".plan").value !== "start") {
       card.querySelector(".scrolls").value = "free";
     }
@@ -206,13 +233,14 @@ async function refresh() {
         card.querySelector(".plan").value = "";
         card.querySelector(".scrolls").value = "free";
         card.querySelector(".food-loops").value = "1";
+        card.dungeonPlan = null;
       }
       card.instance = instance;
       render(card);
     }
     for (const card of previous) if (!instances.includes(card.instance)) card.remove();
     const connected = instances.filter(i => i.state).length;
-    const running = instances.filter(i => i.state?.phase === "running").length;
+    const running = instances.filter(i => i.state?.phase === "running" || i.state?.restarting).length;
     $("summary").textContent = `发现 ${instances.length} 台 · 已接入 ${connected} 台 · 运行中 ${running} 台`;
     $("notice").textContent = error || "";
     $("notice").hidden = !error;
@@ -225,6 +253,8 @@ async function refresh() {
     for (const card of cards()) render(card);
   } finally {
     polling = false;
+    checkRoleDialog();
+    checkDungeonDialog();
     updateButtons();
   }
 }

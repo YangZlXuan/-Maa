@@ -18,7 +18,7 @@ from mumu_instances import discover
 
 ADDRESS = ("127.0.0.1", 17634)
 URL = f"http://{ADDRESS[0]}:{ADDRESS[1]}"
-COMMAND = re.compile(r"/api/([0-9]{1,5})/(connect|check|start|stop|mines|gold|food)")
+COMMAND = re.compile(r"/api/([0-9]{1,5})/(connect|check|start|stop|mines|gold|food|dungeons|role)")
 
 
 def worker_url(index):
@@ -39,7 +39,8 @@ def worker_request(item, command="status", data=None):
             raise RuntimeError("实例服务未连接，请重新接入。")
         headers = {"Origin": worker_url(index), "X-MuMu-Device": item["device"],
                    "Content-Type": "application/json"}
-        body = json.dumps(data).encode() if data is not None else None
+        # 中文副本名用 UTF-8 转发，避免 Unicode 转义后超过单机请求长度限制。
+        body = json.dumps(data, ensure_ascii=False).encode() if data is not None else None
         client.request("GET" if data is None else "POST", "/api/" + command, body, headers)
         response = client.getresponse()
         result = json.loads(response.read())

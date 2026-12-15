@@ -88,7 +88,11 @@ def enter(tasker, stop, report):
         tap(tasker, Rect(68, 925, 10, 10), stop)
         frame = wait_for_map(tasker, stop, report, entering=False)
     if recognize(tasker, frame, "home").hit:
-        tap(tasker, button(tasker, frame, "ignis_world", (428, 878, 110, 82)), stop)
+        # 只匹配传送门中部。右上角的红色提醒因角色而异，不应包含在模板内。
+        entry = recognize(tasker, frame, "ignis_world", (428, 878, 110, 82)).box
+        if entry is None:
+            raise SystemExit("未识别到家园右下角的「世界」入口，请检查是否有遮挡。")
+        tap(tasker, entry, stop)
         frame = capture(tasker.controller)
     button(tasker, frame, "ignis_world_open", (428, 878, 110, 82))
     planet = button(tasker, frame, "ignis_planet", (60, 100, 434, 746))

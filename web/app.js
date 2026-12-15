@@ -17,7 +17,7 @@ const phases = {
 };
 const slimeStates = {
   checking: "正在检测", watching: "自动守候中", fighting: "优先攻击中",
-  error: "守候暂停，请重新检测", offline: "服务离线", recovering: "正在恢复"
+  error: "守候暂停，请重新检测", offline: "服务离线", recovering: "正在恢复", restarting: "重启游戏中"
 };
 let state;
 let sending = false;
@@ -44,11 +44,14 @@ function showLogs(logs) {
 function render() {
   const { phase, ready, logs, watching } = state;
   const mines = watching === "mines";
+  const dungeons = watching === "dungeons";
+  const monitoring = mines || dungeons;
   const gold = watching === "gold";
   const food = watching === "food";
   const round = `第 ${state.food_loop || 1}/${state.food_loops || 1} 轮`;
   const collecting = gold || food;
-  const recovering = state.recovery > 0 && phase !== "stopping";
+  const restarting = state.restarting && phase !== "stopping";
+  const recovering = restarting || (state.recovery > 0 && phase !== "stopping");
   const active = phase === "running" || phase === "stopping" || recovering;
   // 手动游玩遇到奇遇时暂缓新操作，已有任务的停止按钮仍然可用。
   const fighting = !active && state.slime_status === "fighting";
@@ -76,16 +79,18 @@ function render() {
   const pad = value => String(value).padStart(2, "0");
 
   const displayPhase = !watching && !same && phase === "done" ? "idle" : phase;
-  const status = disconnected ? "离线" : recovering ? "恢复中" :
+  const status = disconnected ? "离线" : restarting ? "重启游戏中" : recovering ? "恢复中" :
     food && !total && phase === "running" ? "定位中" :
     collecting && phase === "running" ? "采集中" :
-    mines && phase === "running" ? "监视中" : phases[displayPhase];
-  document.body.dataset.phase = disconnected ? "error" : displayPhase;
-  $("phase").textContent = food ? `${status} · ${round}` : status;
-  $("device").textContent = disconnected ? "服务离线" : recovering ? "正在恢复" : phase === "checking" ? "正在检测" :
+    monitoring && phase === "running" ? "监视中" : phases[displayPhase];
+  document.body.dataset.phase = disconnected ? "error" : restarting ? "checking" : displayPhase;
+  $("phase").textContent = food && !restarting ? `${status} · ${round}` : status;
+  $("device").textContent = disconnected ? "服务离线" : restarting ? "重启游戏中" : recovering ? "正在恢复" : phase === "checking" ? "正在检测" :
     ready || active ? "MuMu 已连接" : "重新检测";
   $("check").dataset.ready = (ready || active) && !disconnected && !recovering;
   $("check").disabled = (locked || fighting) && !disconnected;
+  renderRole($("roleBinding"), state, locked || fighting);
+  checkRoleDialog();
   $("address").textContent = "MuMu  ·  " + state.device;
   if (fromMulti || state.instance) {
     const label = "MuMu " + (state.instance ?? 0);
@@ -103,25 +108,31 @@ function render() {
       active ? "执行中…" : "未完成";
   }
 
-  $("statusLabel").textContent = food ? "本轮已扫视野" : gold ? "金矿进度" : mines ? "大矿监视" : "已完成任务";
-  $("tasksDone").hidden = mines;
-  $("watchStatus").hidden = !mines;
-  $("watchStatus").textContent = mines ? status : "";
-  $("countLabel").textContent = food ? "累计采集" : gold ? "剩余次数" : mines ? "点击分享" : "领取与提交";
+  $("statusLabel").textContent = food ? "本轮已扫视野" : gold ? "金矿进度" :
+    dungeons ? "大佬带副本" : mines ? "大矿监视" : "已完成任务";
+  $("tasksDone").hidden = monitoring;
+  $("watchStatus").hidden = !monitoring;
+  $("watchStatus").textContent = monitoring ? status : "";
+  $("countLabel").textContent = food ? "累计采集" : gold ? "剩余次数" :
+    dungeons ? "确认通关" : mines ? "点击分享" : "领取与提交";
   $("countUnit").textContent = watching ? " 次" : " 项";
-  $("progress").hidden = mines;
+  $("progress").hidden = monitoring;
   $("done").textContent = completed;
   $("total").textContent = collecting && !total ? "—" : total;
   $("progress").max = total || 1;
   $("progress").value = completed;
   $("rewards").textContent = gold ? (total ? total - completed : "—") :
-    mines || food ? state.hits : Object.values(results).reduce((sum, item) => sum + item.count, 0);
+    monitoring || food ? state.hits : Object.values(results).reduce((sum, item) => sum + item.count, 0);
   $("elapsed").textContent = pad(Math.floor(elapsed / 60)) + ":" + pad(elapsed % 60);
   $("lastMineCheck").textContent = mines && state.mine_checked ? `上次巡查 ${state.mine_checked}` : "";
   showLogs(logs);
-  // 两项采集都需独立启动。另一窗口先接管设备时，关闭尚未确认的地图选择。
+  // 同一设备只运行一项任务。其他窗口先接管时关闭尚未确认的设置。
   $("gold").disabled = locked || fighting;
   $("food").disabled = locked || fighting;
+  $("dungeons").disabled = locked || fighting;
+  $("dungeonNote").textContent = dungeons && active ?
+    dungeonSummary(state.dungeon_targets, state.dungeon_claim_rewards) : "界域组队 · 可从当前进度接管";
+  checkDungeonDialog();
   $("foodStart").disabled = $("food").disabled || !$("foodLoops").validity.valid;
   if ($("foodDialog").open && $("food").disabled) $("foodDialog").close();
   if (food && active) $("foodMap").value = state.food_map;
@@ -133,18 +144,20 @@ function render() {
   const action = $("action");
   action.classList.toggle("stop", active);
   action.disabled = busy || fighting || (!n && ready && !active);
-  const stopLabel = recovering ? "停止恢复" : collecting ? "停止采集" : mines ? "停止监视" : "停止执行";
+  const stopLabel = recovering ? "停止恢复" : collecting ? "停止采集" : monitoring ? "停止监视" : "停止执行";
   action.querySelector("span").textContent = active ? (phase === "stopping" ? "正在停止" : stopLabel) :
     ready || phase === "checking" ? "开始执行" : "重新检测";
   $("actionIcon").setAttribute("d", active ? "M5 5h14v14H5Z" : "M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z");
   const channels = extraChannels().map(item => item.labels[0].textContent).join("、");
   $("subtitle").textContent = disconnected ? "本地服务已断开，请重新启动助手" :
     phase === "stopping" ? "正在停止，请稍候…" :
+    restarting ? "重启游戏中 · " + (logs.at(-1)?.message || "正在恢复连接") :
     recovering ? `正在恢复（第 ${state.recovery}/3 次），详见运行日志` :
     state.slime_status === "fighting" ? "正在优先攻击星光史莱姆，请稍候…" :
     active && food ? `${mapName} · ${round} · ${total ? `已扫描 ${completed} / ${total} 个视野` : "正在定位地图边界…"}` :
     active && gold ? (total ? `采集金矿 · 已完成 ${completed} / ${total} 次` : "正在确认金矿采集次数…") :
     active && mines ? (channels ? `常驻界域，每分钟检查${channels}` : "仅监视界域频道的大矿分享") :
+    active && dungeons ? `大佬带副本 · 已选 ${state.dungeon_targets.length} 组` :
     active ? "正在执行任务，可将 MuMu 最小化" :
     phase === "checking" ? "正在检测模拟器和游戏画面…" :
     !ready ? "自动领奖前请回家园并重新检测" :
@@ -183,7 +196,7 @@ async function refresh() {
     if (state) render();
   }
   const slime = $("slimeStatus");
-  const status = disconnected ? "offline" : state.recovery ? "recovering" : state.slime_status;
+  const status = disconnected ? "offline" : state.restarting ? "restarting" : state.recovery ? "recovering" : state.slime_status;
   if (slime.dataset.state !== status) {
     slime.dataset.state = status;
     slime.textContent = slimeStates[status];
@@ -221,10 +234,12 @@ for (const choice of scrollChoices) {
   };
 }
 $("check").onclick = () => disconnected || !state ? refresh() : send("check");
+$("roleBinding").onclick = () => chooseRole($("roleBinding"), state);
 $("clear").onclick = () => send("clear");
 $("help").onclick = () => $("guide").showModal();
 $("dismiss").onclick = () => $("guide").close();
 $("gold").onclick = () => send("gold", { use_stamina: true });
+$("dungeons").onclick = () => chooseDungeons($("dungeons"), null, data => send("dungeons", data));
 $("food").onclick = () => $("foodDialog").showModal();
 $("foodLoops").oninput = render;
 $("foodCancel").onclick = () => $("foodDialog").close();
@@ -238,7 +253,7 @@ $("mines").onchange = () => {
   return send("mines", { channels: ["realm", ...extraChannels().map(item => item.value)] });
 };
 $("action").onclick = () => {
-  if (state.phase === "running" || state.recovery) return send("stop");
+  if (state.phase === "running" || state.recovery || state.restarting) return send("stop");
   if (!state.ready) return send("check");
   return send("start", { pages: selected(), scroll_mode: $("commission").checked ? scrollMode : "free" });
 };

@@ -45,6 +45,10 @@ def record(stamp, kind, reward, coords):
 def result(engine, frame):
     # 只读角色上方的奖励飘字，避免聊天、地名及体力数字干扰。
     text = read_text(engine, frame[223:360, 74:466, 1].copy())
+    # 实机用“今天已经采集很多普通食材了，把它们留给更需要的人吧”提示限额。
+    # OCR 可能漏掉首字或误读“普通”，保留“食材”与任一段特有提示即可。
+    if "食材" in text and ("采集很多" in text or "留给更需要的人" in text):
+        return "上限"
     if any(word in text for word in ("今日", "每日", "采集次数", "采集数量", "食材")) and any(
         word in text for word in ("上限", "已用完", "次数已满", "次数不足")
     ):
@@ -96,28 +100,30 @@ def gather(tasker, engine, kind, box, stop, report, count):
     return count, "未确认"
 
 
-def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0):
+def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
+        first_loop=1, count=0, limited=(), prior_skipped=0):
     engine = OcrEngine.try_create_from_user_profile_languages()
     if engine is None:
         raise SystemExit("请检查 Windows 中文 OCR，无法确认食材采集结果。")
-    report("food", "running", 0, "正在进入伊格尼斯并定位扫描范围。")
+    report("food", "running", count, "正在进入伊格尼斯并定位扫描范围。")
     frame = ignis_map.enter(tasker, stop, report)
     atlas = ignis_map.atlas_image()
     route = ignis_map.scan_route(atlas)
     report("food", "planned", len(route), f"伊格尼斯共 {len(route)} 个视野，按可通行区域逐行扫描。")
-    count = total_skipped = 0
-    limited = set()
-    for current in range(1, loops + 1):
+    # 仅手动续扫同一任务时带入已确认的上限。正常启动始终从空集合开始。
+    limited = set(limited)
+    total_skipped = prior_skipped
+    for current in range(first_loop, loops + 1):
         check_stop(stop)
         report("food", "loop", current, f"伊格尼斯开始第 {current}/{loops} 轮扫描。")
         # 续扫位置只用于首轮。后续各轮重新定位首个视野，沿用已确认的采集上限。
-        if current > 1:
+        if current > first_loop:
             scanned = skipped = 0
             frame = capture(tasker.controller)
         completed = scanned + skipped
         if completed:
             report("food", "scanned", scanned, "")
-            report("food", "running", 0, f"已扫描 {scanned} 个视野，跳过 {skipped} 个，从路线第 {completed+1} 处继续。")
+            report("food", "running", count, f"已扫描 {scanned} 个视野，跳过 {skipped} 个，从路线第 {completed+1} 处继续。")
         previous = None
         for index, point in enumerate(route[completed:], completed + 1):
             check_stop(stop)

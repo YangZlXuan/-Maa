@@ -59,6 +59,7 @@ body[data-phase="checking"] #check svg { animation:spin 1.3s linear infinite }
 h1 { display:flex; align-items:center; font-size:clamp(31px,3vw,38px); line-height:1.32; letter-spacing:2px; font-weight:700; text-shadow:0 2px 7px #142f2345 }
 h1 svg { width:82px; height:16px; fill:#f6d584; stroke-width:0; margin-left:14px }
 .hero p { margin:9px 0 25px; color:#f2f5ed; font-size:15px; text-shadow:0 1px 5px #06140b9e }
+#subtitle { overflow-wrap:anywhere; max-width:min(100%,520px) }
 .actions { display:flex; align-items:center; gap:14px; max-width:100% }
 .actions button { white-space:nowrap }
 .slime {
@@ -92,6 +93,16 @@ progress[hidden] { display:none }
 .panel-heading button,.log-heading button { color:var(--green); font-size:14px; height:34px; font-weight:500 }
 .panel-heading button:hover,.log-heading button:hover,.log-heading a:hover { background:#eef6f0 }
 .panel-heading button:disabled,.log-heading button:disabled { color:#a7afa9 }
+.role-binding {
+  display:flex; width:100%; justify-content:space-between; text-align:left; margin-bottom:12px;
+  padding:10px 13px; border-radius:10px; font-size:13px; background:#f1f5ed; color:#52655c;
+}
+.role-binding span { overflow-wrap:anywhere }
+.role-binding b { flex:none; color:var(--green) }
+.role-binding:enabled:hover { background:#e8f3e7 }
+button.role-binding:disabled { opacity:1; color:var(--muted) }
+.role-binding:disabled b { color:#86958d }
+.role-binding[hidden],#roleUnbind[hidden] { display:none }
 h2,h3 { gap:10px; font-size:19px; line-height:1.4; font-weight:700 }
 h2 svg,h3 svg { color:var(--green); width:22px; height:22px }
 .options { padding-bottom:6px }
@@ -159,11 +170,11 @@ progress { display:block; width:100%; height:7px; appearance:none; background:#e
 progress::-webkit-progress-bar { background:#edf0e9 }
 progress::-webkit-progress-value { border-radius:7px; background:#349d76; transition:width .35s }
 progress::-moz-progress-bar { background:#349d76 }
-.mine-watch,#food {
+.mine-watch,#food,#dungeons {
   display:flex; align-items:center; gap:13px; margin-top:20px; padding:13px 15px;
   border-radius:13px; border:1px solid #e6e8dc; background:#f8f8f1;
 }
-.mine-watch svg,#food>svg { flex:none; width:40px; height:40px }
+.mine-watch svg,#food>svg,#dungeons>svg { flex:none; width:40px; height:40px }
 .mine-watch label,.mine-watch input { cursor:pointer }
 .mine-watch small { margin-left:10px; font-size:12px; color:var(--green); white-space:nowrap }
 #mines { margin-left:auto }
@@ -177,12 +188,16 @@ progress::-moz-progress-bar { background:#349d76 }
 #mineChannels label { display:flex; align-items:center; gap:5px; min-height:25px }
 #mineChannels input { width:15px; height:15px; margin:0; accent-color:var(--green) }
 .mine-watch:has(#mines:disabled) label,.mine-watch input:disabled,#mineChannels:disabled label { cursor:default }
-#food { width:100%; margin-top:11px; text-align:left; background:#f0f7ef; border-color:#d6e8d6 }
+#food,#dungeons { width:100%; margin-top:11px; text-align:left; background:#f0f7ef; border-color:#d6e8d6 }
 #food:enabled:hover { background:#e8f5e8; border-color:#92c6a3 }
-#foodLast { display:block; margin-top:3px; color:#516c5e; font-size:13px; font-variant-numeric:tabular-nums }
+#foodLast,#dungeonNote { display:block; margin-top:3px; color:#516c5e; font-size:13px; font-variant-numeric:tabular-nums }
+#dungeons { background:#f5f3fb; border-color:#e4def1 }
+#dungeons:enabled:hover { background:#efebfa; border-color:#c4b7df; color:#554375 }
+#dungeons:enabled .map-link { color:#66518d }
+#dungeonNote { color:#645c76; overflow-wrap:anywhere }
 .map-link { margin-left:auto; flex:none; display:flex; align-items:center; gap:4px; font-size:14px; font-weight:600; color:var(--green) }
 .map-link svg { width:15px; height:15px; stroke-width:2.5 }
-#food:disabled .map-link { color:#819687 }
+#food:disabled .map-link,#dungeons:disabled .map-link { color:#819687 }
 #foodDialog { width:min(410px,92%); padding:25px }
 #foodDialog label { display:block; font-weight:600; margin:20px 0 6px; font-size:14px }
 #foodMap,.food-loops {
@@ -193,11 +208,55 @@ progress::-moz-progress-bar { background:#349d76 }
 #loopHint { display:block; font-size:13px; color:var(--muted); margin:5px 0 12px }
 .food-loops:invalid { border-color:#b14f40; background:#fff6ef }
 .food-loops:invalid + #loopHint { color:#a44333 }
-.food-actions { margin-top:22px; display:flex; justify-content:flex-end; gap:10px }
-.food-actions button { font-weight:600; font-size:14px; padding:10px 20px; background:#eef1ea }
-#foodStart { color:white; background:var(--green) }
-#foodStart:enabled:hover { background:#175943 }
-#foodStart:disabled { opacity:.6 }
+.food-actions { margin-top:22px }
+.food-actions,.dungeon-actions,.role-actions { display:flex; justify-content:flex-end; gap:10px }
+.food-actions button,.dungeon-actions button,.role-actions button { font-weight:600; font-size:14px; padding:10px 20px; background:#eef1ea }
+#foodStart,#dungeonSave,#roleSave { color:white; background:var(--green) }
+#foodStart:enabled:hover,#dungeonSave:enabled:hover,#roleSave:enabled:hover { background:#175943 }
+#foodStart:disabled,#dungeonSave:disabled,#roleSave:disabled { opacity:.6 }
+
+#roleDialog { width:min(438px,92%); padding:24px }
+#roleHelp { margin-top:10px }
+#roleForm label { display:block; font-size:14px; font-weight:600; margin:15px 0 5px }
+#roleForm input {
+  width:100%; height:42px; font:inherit; color:var(--ink); background:white;
+  padding:0 10px; border:1px solid #b4d6be; border-radius:9px;
+}
+#roleError { margin-top:10px; color:#a44333; overflow-wrap:anywhere }
+.role-actions { flex-wrap:wrap; margin-top:22px }
+#roleUnbind { color:#a44333; background:none; margin-right:auto; padding-inline:2px }
+#roleUnbind:hover { text-decoration:underline }
+
+#dungeonDialog[open] { display:flex; flex-direction:column; gap:12px; padding:24px; max-height:90vh }
+#dungeonRows { overflow:auto; min-height:min(126px,35vh); scrollbar-width:thin; scrollbar-color:#b4caba transparent }
+.dungeon-row { padding:12px; background:#f4f6f1; border-radius:12px }
+.dungeon-row + .dungeon-row { margin-top:9px }
+.dungeon-name,.dungeon-edit { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.dungeon-name input {
+  font:inherit; min-width:0; flex:1; background:white; color:var(--ink);
+  border:1px solid #cbd8cc; border-radius:8px; padding:8px 10px;
+}
+.dungeon-name button { width:30px; height:34px; color:var(--muted) }
+.dungeon-name button:hover { color:#a44333; background:#ffefdf }
+.dungeon-row:only-child .dungeon-name button { display:none }
+.dungeon-levels { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:9px }
+.dungeon-levels label {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-height:35px; font-size:14px;
+  border:1px solid #e2e7df; background:white; border-radius:8px; cursor:pointer;
+}
+.dungeon-levels label:has(:checked) { border-color:#94c9aa; background:#e7f5e9; color:var(--green); font-weight:600 }
+.dungeon-levels input { accent-color:var(--green); width:15px; height:15px; margin:0; cursor:pointer }
+.dungeon-edit,#dungeonHint { color:var(--muted); font-size:13px }
+#addDungeon { color:var(--green); font-size:14px; font-weight:600; min-height:30px }
+#addDungeon:disabled { color:var(--muted) }
+#dungeonHint { margin-top:-6px; color:#896025 }
+#dungeonHint:empty { display:none }
+.dungeon-reward { padding:10px 12px; background:#f4f6f1; border-radius:12px }
+.dungeon-reward label { display:flex; align-items:center; gap:7px; cursor:pointer; font-size:14px; font-weight:600 }
+#dungeonClaim { width:16px; height:16px; margin:0; accent-color:var(--green); cursor:pointer }
+#dungeonRewardHint { display:block; font-size:13px; margin-top:4px; color:#56675b }
+.dungeon-reward:has(:checked) { background:#fff2dc }
+.dungeon-reward:has(:checked) #dungeonRewardHint { color:#854907 }
 .log-heading { margin:24px 0 10px; padding-top:16px; border-top:1px solid var(--rule) }
 .log-heading h3 { font-size:16px; gap:8px }
 #lastMineCheck { margin:0 8px 0 auto; font-size:12px; color:#617167; font-variant-numeric:tabular-nums }
@@ -233,7 +292,7 @@ dialog h3:first-of-type { margin-top:4px }
   .hero p { margin:6px 0 18px }
   .panel-heading { height:57px }
   .options>label { min-height:77px }
-  .mine-watch,#food { padding-block:9px }
+  .mine-watch,#food,#dungeons { padding-block:9px }
   .mine-watch { margin-top:16px }
   #logs { height:124px; margin-bottom:11px }
   #logs li { padding:5px 0 }
@@ -268,7 +327,7 @@ dialog h3:first-of-type { margin-top:4px }
     background-image:linear-gradient(90deg,#0d3429ec,#0d3429a6 46%,transparent 78%),url("adventure.png");
   }
   h1 { font-size:26px }
-  .hero p { font-size:13px; max-width:60%; margin:7px 0 19px; text-wrap:balance }
+  .hero p,#subtitle { font-size:13px; max-width:60%; margin:7px 0 19px; text-wrap:balance }
   .actions { gap:9px }
   #action { min-width:0; height:42px; font-size:14px; padding-inline:clamp(9px,3.6vw,18px); gap:6px }
   .slime { gap:6px; padding:4px 9px; font-size:13px }
@@ -290,9 +349,14 @@ dialog h3:first-of-type { margin-top:4px }
   .options input[type=checkbox] { margin-left:auto }
   .stats strong { font-size:24px }
   .stats div+div { padding-left:4vw }
-  .mine-watch,.gold-run,#food { padding:12px; gap:9px }
-  .mine-watch svg,.gold-run svg,#food>svg { width:33px; height:33px }
-  .gold-run small,#foodLast { font-size:12px }
+  .mine-watch,.gold-run,#food,#dungeons { padding:12px; gap:9px }
+  .mine-watch svg,.gold-run svg,#food>svg,#dungeons>svg { width:33px; height:33px }
+  .gold-run small,#foodLast,#dungeonNote { font-size:12px }
+  #dungeonDialog[open] { padding:17px }
+  #roleDialog { padding:17px }
+  .role-actions button { padding-inline:11px }
+  .dungeon-levels { gap:4px }
+  .dungeon-levels label { font-size:13px; gap:3px }
   .map-link { gap:2px; font-size:13px }
   #gold { padding-inline:10px }
   #mineChannels { column-gap:10px }
@@ -305,7 +369,8 @@ dialog h3:first-of-type { margin-top:4px }
   .summary .badge { padding-inline:7px; font-size:12px }
   .scroll-line { display:block }
   #scrollTitle { display:block; margin-bottom:6px }
-  .mine-watch svg,.gold-run svg,#food>svg { display:none }
+  .mine-watch svg,.gold-run svg,#food>svg,#dungeons>svg { display:none }
+  .dungeon-levels { grid-template-columns:repeat(2,1fr) }
   .log-heading { flex-wrap:wrap }
   .log-heading a { margin-left:auto }
   #lastMineCheck { order:1; flex-basis:100%; margin:0 }

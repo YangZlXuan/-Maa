@@ -8,6 +8,8 @@
   <link rel="icon" href="/compass.svg">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/food-log.js"></script>
+  <script defer src="/dungeons.js"></script>
+  <script defer src="/role.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -60,6 +62,9 @@
           </h2>
           <button id="selectAll">取消全选</button>
         </div>
+        <button id="roleBinding" class="role-binding" type="button" aria-haspopup="dialog" disabled>
+          <span>正在读取角色绑定…</span><b>绑定角色</b>
+        </button>
         <div class="options">
           <label>
             <img src="icons/daily.svg" alt="">
@@ -157,6 +162,19 @@
           <span><b id="foodTitle">每日采集食材</b><small id="foodLast">伊格尼斯 · 3 种食材</small></span>
           <span class="map-link">采集设置<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
         </button>
+        <button id="dungeons" aria-haspopup="dialog" aria-labelledby="dungeonTitle" aria-describedby="dungeonNote" disabled>
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <g stroke="#494365" stroke-width="1.5">
+              <path fill="#a49dc9" d="M15 32V14h14v18Z"/>
+              <path fill="#d5cfeb" d="M11 40V19l-3-4V8h6v4h5V8h6v4h5V8h6v7l-3 4v21Z"/>
+              <path fill="#968db9" d="M8 15h28l-3 5H11ZM7 37h30v4H7Z"/>
+              <path fill="#554f7e" d="M16 37v-8a6 6 0 0 1 12 0v8Z"/>
+              <path fill="#ffd377" stroke="#86501c" d="m22 1 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+            </g>
+          </svg>
+          <span><b id="dungeonTitle">大佬带副本</b><small id="dungeonNote">界域组队 · 可从当前进度接管</small></span>
+          <span class="map-link">选择副本<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
+        </button>
         <div class="log-heading">
           <h3><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6M13 18h8"/></svg>运行日志</h3>
           <small id="lastMineCheck"></small>
@@ -209,6 +227,10 @@
     <h3>每日采集食材</h3>
     <p>点击“每日采集食材”，选择伊格尼斯并设置循环次数，默认 1 轮，最多 999 轮。每轮扫描完整路线，全部食材达到采集上限时提前结束。运行概览显示当前轮次、本轮已扫描视野数和累计采集次数。每次采集的时间可在运行日志中查看。</p>
     <p>采集食材、托管金矿和监视大矿需分开运行。要切换任务，请先停止当前任务。</p>
+    <h3>大佬带副本</h3>
+    <p>点击“选择副本”，按界域招募链接填写副本名，勾选可接受的难度。点击“添加副本”可继续选择其他副本，合计最多 12 组。开始监视后，助手只加入名称和难度都匹配的绿色组队链接。点击顶部“停止监视”可停止脚本。</p>
+    <p>已在队伍中、准备中、战斗中或停在结算页面时，可直接启动。申请后等待 2 秒，入队后等待队长开启所选副本。接受并准备后由游戏自动战斗。中途启动时也会核对结算页的副本和难度，匹配后才点赞并按设置领奖。默认不领奖。勾选“通关后领取奖励”后，每局使用 1 次当日额度，次数用完直接返回，不购买。</p>
+    <p>已在队伍中时直接等待队长，每局结束后重新计时。等待 3 分钟未开本会自动退队，退队或解散后继续监视界域。手动停止脚本不会代你退队。</p>
     <h3>星光史莱姆奇遇</h3>
     <p>助手启动后自动守候。手动打怪、采矿或执行委托、采集大矿时，助手会优先点击地图上可攻击的彩色史莱姆。战斗结束后，助手会核对脚本任务的进度，再继续未完成的打怪或采集。请让游戏保持在 MuMu 内的前台。</p>
     <p>停止任务或关闭浏览器后，守候仍会继续。退出本地助手即可停止守候。若显示守候暂停，请查看运行日志，解决问题后点击右上角重新检测。</p>
@@ -219,6 +241,7 @@
     <p>助手只点击其他玩家分享的绿色大铁矿、大金矿和大砂矿链接。抵达前矿石可能被采走，运行概览只统计本次点击分享的次数。识别到游戏的周上限提示后停止。关闭浏览器不会停止监视。</p>
     <h3>诊断日志</h3>
     <p>聊天频道未就绪时，助手会重新识别界面。MuMu 断连时会尝试重连。每次故障最多恢复 3 次，依次等待 2、5、10 秒。可点击“停止恢复”取消。助手不会重做领奖、提交或卷轴操作。若切到其他安卓应用，守候会暂停，请返回游戏后重新检测。</p>
+    <p>空闲时点击“绑定角色”，输入完整角色名和服务器名并保存。仅在设备检测、每周大矿或空闲守候连续 3 次恢复失败后，助手会重启一次游戏并选择绑定角色。未绑定时不会自动重启。若当前可见列表中找不到绑定角色，助手会停止。</p>
     <p>遇到中断时，点击“运行日志”旁的下载图标。诊断日志保存在本机，记录时间、执行步骤、识别和连接错误，不包含截图或聊天正文。清空运行日志不会删除诊断文件。</p>
     <h3>后台运行与停止</h3>
     <p>可以最小化 MuMu。自动领奖期间请勿手动操作游戏。关闭浏览器标签不会停止任务。点击“停止执行”无法撤销已开始的游戏托管或已消耗的资源，请检查游戏状态并手动返回家园。</p>

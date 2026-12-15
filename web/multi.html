@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/multi.css">
   <script defer src="/food-log.js"></script>
+  <script defer src="/dungeons.js"></script>
+  <script defer src="/role.js"></script>
   <script defer src="/multi.js"></script>
 </head>
 <body>
@@ -59,6 +61,9 @@
         <div class="identity"><h3></h3><small class="address"></small></div>
         <span class="badge"><span class="dot"></span><span class="phase"></span></span>
       </div>
+      <button class="role-binding" type="button" aria-haspopup="dialog" disabled>
+        <span></span><b>绑定角色</b>
+      </button>
       <div class="overview">
         <div class="line"><strong class="task"></strong><time></time></div>
         <p class="metric"></p>
@@ -79,6 +84,7 @@
             <option value="start">领取任务奖励</option>
             <option value="mines">每周采集大矿</option>
             <option value="food">每日采集食材 · 伊格尼斯</option>
+            <option value="dungeons">大佬带副本 · 可中途接管</option>
             <option value="gold">金矿托管 · 用完可用体力</option>
           </select>
           <div class="pages" hidden>
@@ -101,6 +107,10 @@
             <input class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-label="循环次数">
             <span>1–999 轮</span>
           </label>
+          <div class="dungeon-setting" hidden>
+            <button type="button" aria-haspopup="dialog">选择副本</button>
+            <span></span>
+          </div>
         </fieldset>
         <button class="primary"></button>
       </div>

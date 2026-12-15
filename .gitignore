@@ -1,6 +1,8 @@
-# 本机运行记录和测试输出
+# 本机运行记录、测试和交接文档
 /logs/
 /output/
+/tests/
+/HANDOFF.md
 *.log
 
 # Python 环境、缓存和本地配置

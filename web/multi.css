@@ -33,7 +33,7 @@ h3 { display:block; font-size:17px; white-space:nowrap; text-overflow:ellipsis; 
 [data-phase=error] .badge,.failure { color:#9e462b; background:#fff1de }
 .overview { padding:14px 16px; border-radius:12px; background:#f5f6ef }
 [data-phase=running] .overview { background:#eff7ee }
-.metric { color:#53675a; margin-top:4px; font-variant-numeric:tabular-nums }
+.metric { color:#53675a; margin-top:4px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
 .overview progress { margin-top:9px; background:#dde8dc }
 .overview progress::-webkit-progress-bar { background:#dde8dc }
 .line strong { font-size:17px }
@@ -68,6 +68,10 @@ button:disabled,select:disabled { cursor:default; opacity:.55 }
 .loop-setting span { font-size:13px; color:var(--muted) }
 .controls:has(.loop-setting:not([hidden]) .food-loops:invalid) + .hint { color:#a44333 }
 .scrolls { margin-top:10px }
+.dungeon-setting { margin-top:10px; display:flex; gap:9px; align-items:center; font-size:13px }
+.dungeon-setting button { padding:8px 12px; color:var(--green); border:1px solid #b4d6be; background:#eff7ee; flex:none }
+.dungeon-setting button:hover { background:#e4f4e5 }
+.dungeon-setting span { color:#53675a; overflow-wrap:anywhere }
 .hint:not(:empty) { margin-top:7px; color:#896025 }
 footer { gap:20px }
 footer span:last-child { flex:none }

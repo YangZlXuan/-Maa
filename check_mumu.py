@@ -5,6 +5,7 @@
 """从《杖剑传说》家园运行 uv run check_mumu.py。加 --click 可打开日常任务再返回。"""
 
 import argparse
+import re
 import socket
 import subprocess
 import time
@@ -22,6 +23,12 @@ ADB = Path(r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
 DEVICE = "127.0.0.1:16384"
 DEFAULT_ADDRESS = ("127.0.0.1", 17635)
 RESOURCE = Path(__file__).parent / "resource"
+GAME_PACKAGE = "com.leiting.zjcs"
+MUMU_DESKTOP = "app.lawnchair"
+
+
+class GameClosed(ConnectionError):
+    """游戏进程已退出，模拟器回到桌面。"""
 
 
 @contextmanager
@@ -46,7 +53,7 @@ REGIONS = {
 }
 
 
-def capture(controller):
+def foreground():
     try:
         focus = subprocess.check_output(
             [ADB, "-s", DEVICE, "shell", "dumpsys window | grep mCurrentFocus"],
@@ -54,7 +61,29 @@ def capture(controller):
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ConnectionError(f"ADB 无法读取 {DEVICE} 前台状态。") from exc
-    if " com.leiting.zjcs/" not in focus:
+    if f"Application Not Responding: {GAME_PACKAGE}" in focus:
+        raise SystemExit("安卓提示《杖剑传说》无响应，已停止，请检查游戏进程。")
+    package = re.search(r" ([\w.]+)/", focus)
+    return package.group(1) if package else None
+
+
+def game_exited():
+    # 手动切到桌面但游戏还在后台时，不抢回前台。
+    try:
+        result = subprocess.run([ADB, "-s", DEVICE, "shell", "pidof", GAME_PACKAGE],
+                                capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ConnectionError("无法检查 MuMu 中的游戏进程。") from exc
+    return result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip()
+
+
+def capture(controller, *, launching=False):
+    package = foreground()
+    if launching and package in (MUMU_DESKTOP, None):
+        return None  # 冷启动过程中，安卓窗口可能短暂为空。
+    if package == MUMU_DESKTOP and game_exited():
+        raise GameClosed("《杖剑传说》已退出，MuMu 已回到桌面。")
+    if package != GAME_PACKAGE:
         raise SystemExit("当前安卓前台应用不是《杖剑传说》，已停止。")
     job = controller.post_screencap().wait()
     if not job.succeeded:

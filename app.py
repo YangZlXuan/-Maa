@@ -7,6 +7,7 @@
 import argparse
 import json
 import logging
+import re
 import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,9 +18,13 @@ from threading import Event, Lock, Thread
 import check_mumu
 import claim_rewards
 import daily_food
+import dungeons
+import game_restart
 import gold_mining
+import role_binding
 import weekly_mines
 from check_mumu import capture, connect, recognize
+from dungeon_links import DIFFICULTIES
 
 
 ADDRESS = check_mumu.DEFAULT_ADDRESS
@@ -36,7 +41,9 @@ state = {
     "device": check_mumu.DEVICE, "instance": 0, "ready": False, "phase": "idle", "selected": list(claim_rewards.PAGES),
     "results": {}, "logs": [], "started": None, "elapsed": 0, "error": "", "scroll_mode": "free",
     "watching": "", "hits": 0, "mine_channels": list(weekly_mines.CHANNELS), "mine_checked": "",
+    "dungeon_targets": [], "dungeon_claim_rewards": False,
     "slime_status": "checking", "recovery": 0, "gold_total": 0,
+    "role": None, "restarting": False,
     "food_map": "ignis", "food_scanned": 0, "food_total": 0, "food_last": "",
     "food_loop": 1, "food_loops": 1,
 }
@@ -58,7 +65,11 @@ def configure_instance(index, device):
         folder /= f"mumu-{index}"
     DIAGNOSTICS = folder / "diagnostics.log"
     daily_food.HISTORY = folder / "food.csv"
-    state.update(instance=index, device=device, food_last=daily_food.last_time())
+    state.update(instance=index, device=device, food_last=daily_food.last_time(), role=None)
+    try:
+        state["role"] = role_binding.load(folder, device)
+    except (ValueError, OSError) as exc:
+        log(f"读取本机角色设置失败。{exc}", "error")
 
 
 def log(message, level="info"):
@@ -69,28 +80,52 @@ def log(message, level="info"):
 
 
 def wait_for_recovery(error, cancel):
-    """每次故障共用三次机会。等待期间停止任务或接到新请求均可立即退出。"""
+    """只有三次恢复均失败且已绑定角色时，才重启一次游戏。"""
     with lock:
         claim_rewards.check_stop(cancel)
         if cancel is requested:
             state["ready"] = False
+        role = state["role"]
+        if isinstance(error, check_mumu.GameClosed) and not role:
+            raise SystemExit(f"{error}未绑定角色，未重启游戏。") from error
         attempt = state["recovery"]
-        if attempt >= len(RECOVERY_DELAYS):
-            raise SystemExit(f"连续 {attempt} 次恢复失败，请检查游戏画面和 MuMu。{error}") from error
-        delay = RECOVERY_DELAYS[attempt]
-        state["recovery"] += 1
-        action = "重连 MuMu" if isinstance(error, ConnectionError) else "重新识别频道"
-        log(f"{error} {delay} 秒后{action}（{attempt + 1}/{len(RECOVERY_DELAYS)}）。", "warning")
+        if attempt < len(RECOVERY_DELAYS):
+            delay = RECOVERY_DELAYS[attempt]
+            state["recovery"] += 1
+            action = "重连 MuMu" if isinstance(error, ConnectionError) else "重新识别频道"
+            log(f"{error} {delay} 秒后{action}（{attempt + 1}/{len(RECOVERY_DELAYS)}）。", "warning")
+        else:
+            if not role:
+                raise SystemExit(f"连续 {attempt} 次恢复失败，未绑定角色，未重启游戏。{error}") from error
+            if state["restarting"]:
+                raise SystemExit(f"重启游戏后仍未恢复，已停止。{error}") from error
+            state.update(restarting=True, ready=False)
+            log(f"连续 {attempt} 次恢复失败，正在重启《杖剑传说》。", "warning")
         logger.warning("恢复原因 device=%s channels=%s slime=%s", check_mumu.DEVICE, state["mine_channels"],
                        state["slime_status"], exc_info=True)
-    claim_rewards.check_stop(cancel, delay)
+    if attempt < len(RECOVERY_DELAYS):
+        claim_rewards.check_stop(cancel, delay)
+        return None
+
+    def progress(message):
+        with lock:
+            claim_rewards.check_stop(cancel)
+            log(message)
+
+    # 截图和输入不持有服务锁，前端可在整个登录过程中停止。
+    tasker = game_restart.restart(role, cancel, progress)
+    with lock:
+        claim_rewards.check_stop(cancel)
+        state["slime_status"] = "watching"
+    return tasker
 
 
 def recovered():
     # 调用处已持有 lock。
     if state["recovery"]:
-        log(f"第 {state['recovery']} 次恢复成功，继续监视。", "success")
-        state["recovery"] = 0
+        action = "游戏重启" if state["restarting"] else f"第 {state['recovery']} 次"
+        log(f"{action}恢复成功，继续监视。", "success")
+        state.update(recovery=0, restarting=False)
 
 
 def report(page, status, count, message):
@@ -109,6 +144,10 @@ def report(page, status, count, message):
             if status == "monitoring":
                 recovered()
             state["hits"] = count
+        elif page == "dungeons":
+            # 入队、战斗开始和返回频道都不代表已通关。
+            if status == "win":
+                state["hits"] = count
         elif page == "gold":
             if status == "planned":
                 state["gold_total"] = count
@@ -130,7 +169,7 @@ def report(page, status, count, message):
                     state["food_last"] = daily_food.last_time()
         elif page:
             state["results"][page] = {"status": status, "count": count}
-        log(message, "success" if status in ("done", "collected") else "info")
+        log(message, "success" if status in ("done", "collected", "win") else "info")
 
 
 def run_task(pages, scroll_mode, watching, mine_channels):
@@ -154,6 +193,9 @@ def run_task(pages, scroll_mode, watching, mine_channels):
                     gold_mining.run(tasker, report, stop_event)
                 elif watching == "food":
                     daily_food.run(tasker, report, stop_event, loops=state["food_loops"])
+                elif watching == "dungeons":
+                    dungeons.watch_dungeons(tasker, report, stop_event, state["dungeon_targets"],
+                                             claim_rewards=state["dungeon_claim_rewards"])
                 elif pages:
                     claim_rewards.run(tasker, pages, report, stop_event, scroll_mode)
                     ready = True
@@ -162,12 +204,12 @@ def run_task(pages, scroll_mode, watching, mine_channels):
                     ready = all(recognize(tasker, frame, name).hit for name in ("home", "menu"))
                 break
             except (ConnectionError, weekly_mines.ChannelUnavailable) as exc:
-                # 领取、提交或采集可能已经生效，不能从头重跑。
-                if pages or watching in ("gold", "food"):
+                # 领取、提交、采集或入队可能已经生效，不能从头重跑。
+                if pages or watching in ("gold", "food", "dungeons"):
                     raise
                 if isinstance(exc, ConnectionError):
                     tasker = None
-                wait_for_recovery(exc, stop_event)
+                tasker = wait_for_recovery(exc, stop_event) or tasker
         phase, error = ("done" if pages or watching else "idle"), ""
     except claim_rewards.Stopped as exc:
         phase = "stopped"
@@ -175,6 +217,8 @@ def run_task(pages, scroll_mode, watching, mine_channels):
             error = "已停止金矿脚本，游戏内已开始的托管可能继续。"
         elif watching == "food":
             error = "已停止采集食材。"
+        elif watching == "dungeons":
+            error = "已停止副本监视，游戏内已加入的队伍或战斗可能继续。"
         else:
             error = "大矿监视已停止。" if watching == "mines" else str(exc) if pages else "检测已停止。"
     except (SystemExit, Exception) as exc:
@@ -187,7 +231,8 @@ def run_task(pages, scroll_mode, watching, mine_channels):
         state.update(phase=phase, ready=ready, error=error, started=None)
         if not error:
             recovered()
-        state["recovery"] = 0
+        restart_interrupted = state["restarting"]
+        state.update(recovery=0, restarting=False)
         if error:
             log(error, "warning" if phase == "stopped" else "error")
         elif not pages and not watching:
@@ -195,7 +240,8 @@ def run_task(pages, scroll_mode, watching, mine_channels):
             log("星光史莱姆自动守候已开启。" + ("已识别家园，可以开始领取。" if ready else "领奖前请回家园重新检测。"), "success")
         # 没有连接或上次奇遇战斗未确认时，保留现场，避免重复点击。
         checking = not pages and not watching
-        if tasker is None or (checking and error) or (phase == "error" and state["slime_status"] == "fighting"):
+        if (restart_interrupted or tasker is None or (checking and error)
+                or (phase == "error" and state["slime_status"] == "fighting")):
             state["slime_status"] = "error"
             return None
     return tasker
@@ -217,7 +263,7 @@ def watch_idle(tasker):
             return
         except ConnectionError as exc:
             tasker = None
-            wait_for_recovery(exc, requested)
+            tasker = wait_for_recovery(exc, requested)
 
 
 def worker():
@@ -242,11 +288,12 @@ def worker():
             with lock:
                 if requested.is_set():
                     continue
-                state.update(slime_status="error", ready=False, recovery=0)
+                state.update(slime_status="error", ready=False, recovery=0, restarting=False)
                 log(f"史莱姆守候暂停，请重新检测。{str(exc) or type(exc).__name__}", "error")
 
 
-def start(pages=None, scroll_mode="free", watching="", mine_channels=None, food_loops=1):
+def start(pages=None, scroll_mode="free", watching="", mine_channels=None, food_loops=1,
+          dungeon_targets=None, dungeon_claim_rewards=False):
     stop_event.clear()
     if pages or watching:
         state.update(phase="running", results={}, started=time.monotonic(), elapsed=0, hits=0, gold_total=0)
@@ -258,6 +305,8 @@ def start(pages=None, scroll_mode="free", watching="", mine_channels=None, food_
             state["mine_checked"] = ""
         elif watching == "food":
             state.update(food_scanned=0, food_total=0, food_loop=1, food_loops=food_loops)
+        elif watching == "dungeons":
+            state.update(dungeon_targets=dungeon_targets, dungeon_claim_rewards=dungeon_claim_rewards)
     else:
         state.update(phase="checking", ready=False)
         log("正在检测模拟器和游戏画面…")
@@ -346,13 +395,24 @@ class Handler(SimpleHTTPRequestHandler):
                     logger.info("用户请求停止 watching=%s recovery=%s", state["watching"], state["recovery"])
                     stop_event.set()
                 elif state["recovery"] and state["phase"] != "stopping":
-                    state.update(recovery=0, slime_status="error", ready=False)
+                    state.update(recovery=0, restarting=False, slime_status="error", ready=False)
                     log("已停止自动重连，请在游戏恢复后重新检测。", "warning")
                     requested.set()
-            elif state["phase"] in BUSY:
+            elif state["phase"] in BUSY or state["recovery"]:
                 return self.reply({"error": "当前操作还未结束。"}, 409)
             elif state["slime_status"] == "fighting":
                 return self.reply({"error": "正在处理星光史莱姆，请等角色回到地图。"}, 409)
+            elif self.path == "/api/role":
+                if data.keys() != {"role"}:
+                    return self.reply({"error": "请指定绑定角色，或选择解除绑定。"}, 400)
+                try:
+                    role_binding.save(DIAGNOSTICS.parent, state["device"], data["role"])
+                    state["role"] = role_binding.load(DIAGNOSTICS.parent, state["device"])
+                except ValueError as exc:
+                    return self.reply({"error": str(exc)}, 400)
+                except OSError as exc:
+                    return self.reply({"error": f"无法保存角色绑定。{exc}"}, 500)
+                log("已绑定重启登录角色。" if state["role"] else "已解除角色绑定，自动重启已关闭。")
             elif self.path == "/api/check":
                 start()
             elif self.path == "/api/gold":
@@ -366,6 +426,26 @@ class Handler(SimpleHTTPRequestHandler):
                 if type(loops) is not int or not 1 <= loops <= 999:
                     return self.reply({"error": "食材循环次数须为 1 至 999 的整数。"}, 400)
                 start(watching="food", food_loops=loops)
+            elif self.path == "/api/dungeons":
+                items = data.get("targets")
+                if (data.keys() - {"targets", "claim_rewards"} or not isinstance(items, list)
+                        or not 1 <= len(items) <= 12):
+                    return self.reply({"error": "请选择 1 至 12 组副本和难度。"}, 400)
+                claim = data.get("claim_rewards", False)
+                if not isinstance(claim, bool):
+                    return self.reply({"error": "请检查副本领奖选项。"}, 400)
+                targets = []
+                for item in items:
+                    if not isinstance(item, dict) or item.keys() != {"name", "difficulty"}:
+                        return self.reply({"error": "每组目标须包含副本名和难度。"}, 400)
+                    if (not isinstance(item["name"], str)
+                            or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9]{2,12}", item["name"])):
+                        return self.reply({"error": "副本名须为 2 至 12 个汉字、字母或数字。"}, 400)
+                    if not isinstance(item["difficulty"], str) or item["difficulty"] not in DIFFICULTIES:
+                        return self.reply({"error": "请选择普通、困难、噩梦或炼狱难度。"}, 400)
+                    if item not in targets:
+                        targets.append(item)
+                start(watching="dungeons", dungeon_targets=targets, dungeon_claim_rewards=claim)
             elif self.path == "/api/mines":
                 channels = data.get("channels") if isinstance(data, dict) else None
                 if (not isinstance(channels, list) or "realm" not in channels
