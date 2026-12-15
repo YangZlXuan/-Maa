@@ -8,6 +8,12 @@ from check_mumu import recognize
 from weekly_mines import read_text
 
 
+DUNGEON_NAMES = {
+    "炎狱王座": "dungeon_throne",
+    "永霜圣堂": "dungeon_frost_hall",
+    "黑岩遗迹": "dungeon_ruins",
+    "冰棱尖塔": "dungeon_ice_spire",
+}
 DIFFICULTIES = {
     "普通": "dungeon_normal",
     "困难": "dungeon_hard",
@@ -19,10 +25,11 @@ DIFFICULTIES = {
 def dungeon_name(tasker, engine, frame, level):
     # 聊天链接从 x=169 开始。去掉左尖括号和“·难度”，不读发言者或聊天正文。
     end = level.x - 3
-    if abs(end - 252) <= 2 and recognize(
-        tasker, frame, "dungeon_throne", (176, level.y - 2, 79, 21), threshold=0.88
-    ).hit:
-        return "炎狱王座"
+    # 预置副本均为四字名，名称与难度分别匹配，其他名称仍用 OCR。
+    if abs(end - 252) <= 2:
+        for name, template in DUNGEON_NAMES.items():
+            if recognize(tasker, frame, template, (176, level.y - 2, 79, 21), threshold=0.88).hit:
+                return name
     name = frame[level.y - 1:level.y + level.h + 1, 179:end, 1]
     padded = cv2.copyMakeBorder(name, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=34)
     return read_text(engine, cv2.resize(padded, None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC))

@@ -8,11 +8,18 @@ dungeonDialog.setAttribute("aria-describedby", "dungeonHelp");
 dungeonDialog.innerHTML = `
   <h2 id="dungeonHeading"></h2>
   <p id="dungeonHelp">可从队伍等待、准备、战斗或结算画面开始。未入队时在界域查找招募。只接受、结算下方选中的副本和难度。通关后自动点赞并留队，队长 1 分 30 秒未开本则退队回界域。</p>
-  <datalist id="dungeonNames"><option value="炎狱王座"></option></datalist>
   <template id="dungeonRow">
     <div class="dungeon-row">
       <div class="dungeon-name">
-        <input type="text" list="dungeonNames" placeholder="选择或输入副本名" aria-label="副本名称"
+        <select aria-label="副本名称" required>
+          <option value="" disabled>选择副本</option>
+          <option>炎狱王座</option>
+          <option>永霜圣堂</option>
+          <option>黑岩遗迹</option>
+          <option>冰棱尖塔</option>
+          <option value="*">自定义</option>
+        </select>
+        <input type="text" hidden placeholder="输入副本名" aria-label="自定义副本名"
           pattern="[一-鿿A-Za-z0-9]{2,12}" autocomplete="off" required>
         <button type="button" aria-label="移除副本" title="移除副本">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
@@ -75,10 +82,18 @@ function chooseDungeons(trigger, plan, onConfirm, instance) {
     const names = new Set();
     let hint = rows.childElementCount ? "" : "请添加一个副本。";
     for (const row of rows.children) {
+      const preset = row.querySelector("select");
       const input = row.querySelector('input[type="text"]');
-      const name = input.value;
+      input.hidden = preset.value !== "*";
+      const name = input.hidden ? preset.value : input.value;
+      // 切换副本或载入旧选择时，移除冰棱尖塔不支持的难度。
+      for (const level of row.querySelectorAll('input[type="checkbox"]')) {
+        level.disabled = name === "冰棱尖塔" && (level.value === "噩梦" || level.value === "炼狱");
+        if (level.disabled) level.checked = false;
+      }
       const levels = row.querySelectorAll("input:checked");
-      if (!input.validity.valid) hint = "副本名需填 2 至 12 个汉字、字母或数字。";
+      if (!preset.value) hint = "请选择副本。";
+      else if (!input.hidden && !input.validity.valid) hint = "副本名需填 2 至 12 个汉字、字母或数字。";
       else if (names.has(name)) hint = "副本名重复，请在同一行勾选多个难度。";
       else if (!levels.length) hint ||= "每个副本至少选择一个难度，可多选。";
       names.add(name);
@@ -94,24 +109,28 @@ function chooseDungeons(trigger, plan, onConfirm, instance) {
 
   function addRow(name, levels) {
     const row = document.getElementById("dungeonRow").content.firstElementChild.cloneNode(true);
-    const input = row.querySelector('input[type="text"]');
-    input.value = name;
+    const preset = row.querySelector("select");
+    preset.value = name;
+    if (preset.selectedIndex < 0) {
+      preset.value = "*";
+      row.querySelector('input[type="text"]').value = name;
+    }
     for (const level of row.querySelectorAll('input[type="checkbox"]')) level.checked = levels.includes(level.value);
     row.querySelector("button").onclick = () => {
       row.remove();
       selection();
     };
     rows.append(row);
-    return input;
+    return preset;
   }
 
   if (!targets.length) addRow("炎狱王座", []);
   for (const [name, levels] of dungeonGroups(targets)) addRow(name, levels);
   rows.oninput = selection;
   add.onclick = () => {
-    const input = addRow("", []);
+    const preset = addRow("", []);
     selection();
-    input.focus();
+    preset.focus();
   };
   document.getElementById("dungeonCancel").onclick = () => dungeonDialog.close();
   save.onclick = () => {

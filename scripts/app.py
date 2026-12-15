@@ -440,6 +440,8 @@ class Handler(SimpleHTTPRequestHandler):
                     if (not isinstance(item["name"], str)
                             or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9]{2,12}", item["name"])):
                         return self.reply({"error": "副本名须为 2 至 12 个汉字、字母或数字。"}, 400)
+                    if item["name"] == "冰棱尖塔" and item["difficulty"] not in ("普通", "困难"):
+                        return self.reply({"error": "冰棱尖塔仅支持普通和困难难度。"}, 400)
                     if not isinstance(item["difficulty"], str) or item["difficulty"] not in DIFFICULTIES:
                         return self.reply({"error": "请选择普通、困难、噩梦或炼狱难度。"}, 400)
                     if item not in targets:

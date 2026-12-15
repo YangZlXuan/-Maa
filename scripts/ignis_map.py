@@ -1,5 +1,7 @@
 """伊格尼斯 540×960 地图。总览白框表示视野，右上角坐标只表示人物。"""
 
+from time import monotonic
+
 import cv2
 import numpy as np
 from maa.define import Rect
@@ -167,10 +169,18 @@ def locate(tasker, atlas, frame, point, stop):
     """换行、跨区域或采集返回时，先用总览重新定位目标视野。"""
     if not on_map(tasker, frame):
         raise SystemExit("食材扫描已离开地图，未继续拖动。")
-    tap(tasker, Rect(439, 125, 12, 12), stop, delay=0.45)
-    frame = capture(tasker.controller)
-    if not overview(tasker, frame):
-        raise SystemExit("没有打开伊格尼斯总览，停止定位。")
+    # 动画或消息可能暂时遮住总览。只点一次，后续只重新截图。
+    tap(tasker, Rect(439, 125, 12, 12), stop, delay=0)
+    deadline = monotonic() + 3
+    check_stop(stop, 0.5)
+    while (now := monotonic()) < deadline:
+        frame = capture(tasker.controller)
+        if overview(tasker, frame) and monotonic() <= deadline:
+            break
+        next_check = min(now + 0.3, deadline)
+        check_stop(stop, max(0, next_check - monotonic()))
+    else:
+        raise SystemExit("点击小地图后 3 秒内未识别到伊格尼斯总览，停止定位。")
     x, y = camera(atlas, frame)
     tx, ty = point
     # 头像会盖住缩放滑轨的起点或终点。始终保持打开总览时的默认倍率，只在中间平移。

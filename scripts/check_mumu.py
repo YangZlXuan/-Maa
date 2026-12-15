@@ -55,16 +55,17 @@ REGIONS = {
 
 
 def foreground():
+    # MuMu 导出完整窗口列表时曾触发 system_server 崩溃，只读输入服务的主屏焦点。
     try:
         focus = subprocess.check_output(
-            [ADB, "-s", DEVICE, "shell", "dumpsys window | grep mCurrentFocus"],
+            [ADB, "-s", DEVICE, "shell", "dumpsys input | grep -A 1 'FocusedWindows:'"],
             encoding="utf-8", timeout=5,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ConnectionError(f"ADB 无法读取 {DEVICE} 前台状态。") from exc
     if f"Application Not Responding: {GAME_PACKAGE}" in focus:
         raise SystemExit("安卓提示《杖剑传说》无响应，已停止，请检查游戏进程。")
-    package = re.search(r" ([\w.]+)/", focus)
+    package = re.search(r"displayId=0, name='[^'\n]*? ([\w.]+)/", focus)
     return package.group(1) if package else None
 
 

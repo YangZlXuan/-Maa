@@ -232,19 +232,23 @@ progress::-moz-progress-bar { background:#349d76 }
 .dungeon-row { padding:12px; background:#f4f6f1; border-radius:12px }
 .dungeon-row + .dungeon-row { margin-top:9px }
 .dungeon-name,.dungeon-edit { display:flex; align-items:center; justify-content:space-between; gap:10px }
-.dungeon-name input {
+.dungeon-name select,.dungeon-name input {
   font:inherit; min-width:0; flex:1; background:white; color:var(--ink);
   border:1px solid #cbd8cc; border-radius:8px; padding:8px 10px;
 }
+.dungeon-name select { cursor:pointer }
+.dungeon-name select:has(+ input:not([hidden])) { flex:0 0 100px }
 .dungeon-name button { width:30px; height:34px; color:var(--muted) }
 .dungeon-name button:hover { color:#a44333; background:#ffefdf }
 .dungeon-row:only-child .dungeon-name button { display:none }
 .dungeon-levels { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:9px }
+.dungeon-levels:has(:disabled) { grid-template-columns:repeat(2,1fr) }
 .dungeon-levels label {
   display:flex; align-items:center; justify-content:center; gap:5px; min-height:35px; font-size:14px;
   border:1px solid #e2e7df; background:white; border-radius:8px; cursor:pointer;
 }
 .dungeon-levels label:has(:checked) { border-color:#94c9aa; background:#e7f5e9; color:var(--green); font-weight:600 }
+.dungeon-levels label:has(:disabled) { display:none }
 .dungeon-levels input { accent-color:var(--green); width:15px; height:15px; margin:0; cursor:pointer }
 .dungeon-edit,#dungeonHint { color:var(--muted); font-size:13px }
 #addDungeon { color:var(--green); font-size:14px; font-weight:600; min-height:30px }
