@@ -7,7 +7,7 @@ dungeonDialog.setAttribute("aria-labelledby", "dungeonHeading");
 dungeonDialog.setAttribute("aria-describedby", "dungeonHelp");
 dungeonDialog.innerHTML = `
   <h2 id="dungeonHeading"></h2>
-  <p id="dungeonHelp">可从队伍等待、准备、战斗或结算画面开始。未入队时在界域查找招募。只接受、结算下方选中的副本和难度。通关后自动点赞并留队，队长 3 分钟未开本则退队回界域。</p>
+  <p id="dungeonHelp">可从队伍等待、准备、战斗或结算画面开始。未入队时在界域查找招募。只接受、结算下方选中的副本和难度。通关后自动点赞并留队，队长 1 分 30 秒未开本则退队回界域。</p>
   <datalist id="dungeonNames"><option value="炎狱王座"></option></datalist>
   <template id="dungeonRow">
     <div class="dungeon-row">

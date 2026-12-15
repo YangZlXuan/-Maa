@@ -45,7 +45,7 @@ def restart(role, cancel, progress):
 def login(tasker, engine, role, cancel, progress):
     # 仅服务器按钮允许补点一次，选择角色和进入游戏都只点击一次。
     stage = "登录界面"
-    deadline = monotonic() + 120
+    deadline = monotonic() + 180
     dismissed = False
     ready_since = None
     reopen_at = None
@@ -62,7 +62,7 @@ def login(tasker, engine, role, cancel, progress):
             # 家园按钮可先于昵称出现。等界面稳定后才做一次昵称核对。
             if ready_since is None:
                 ready_since = monotonic()
-            if monotonic() - ready_since < 1:
+            if monotonic() - ready_since < 3:
                 continue
             if role_vision.player_name(engine, frame) != role["name"]:
                 raise SystemExit("进入游戏后无法核对绑定角色，已停止自动操作。")

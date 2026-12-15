@@ -18,6 +18,7 @@ from claim_rewards import button, check_stop, fight_slime, on_map, slime_target,
 CHANNELS = {"realm": "界域", "guild": "公会", "private": "私聊"}
 CHAT_TABS = (0, 512, 74, 366)
 CHECK_INTERVAL = 60
+REWARD = "点击矿石后已检测到奖励"
 logger = logging.getLogger("assistant.mines")
 
 
@@ -164,7 +165,7 @@ def mine_message(engine, frame, clicked=False):
         return "矿石已被采走"
     # 点击矿石后的掉落提示如“粗炼石x1.91万”，系统 OCR 可能把 1 识别为 l。
     if clicked and re.search(r"[一-龥]{2,}[xX×][0-9lI]", text):
-        return "点击矿石后已检测到奖励"
+        return REWARD
     return ""
 
 
@@ -192,9 +193,10 @@ def follow_share(tasker, engine, channel, stop_event):
     raise SystemExit("未确认大矿传送结果，已停止。请检查游戏画面。")
 
 
-def ore_target(tasker, frame, *, full_gold=False):
-    # 共享大矿右上有倒计时，矿石下方还有剩余采集次数条。普通矿和史莱姆不能只凭颜色点击。
-    timers = recognize(tasker, frame, "mine_timer", (35, 85, 505, 632 if full_gold else 600), threshold=0.70)
+def ore_targets(tasker, frame, *, full_gold=False):
+    # 倒计时临近结束时黄色圆心变小，周矿还要核对下方的剩余次数条。金矿托管沿用原阈值。
+    timers = recognize(tasker, frame, "mine_timer", (35, 85, 505, 632 if full_gold else 600),
+                       threshold=0.70 if full_gold else 0.55)
     for timer in timers.filtered_results:
         x, y, w, h = timer.box
         cx, cy = x + w // 2 - 26, y + h // 2 + 32
@@ -208,8 +210,11 @@ def ore_target(tasker, frame, *, full_gold=False):
             if np.count_nonzero((r > 195) & (g > 146) & (b < 145)) < 60:
                 continue
         if np.count_nonzero(bar.sum(axis=1) >= (32 if full_gold else 11)) >= 2:
-            return Rect(cx-8, cy-8, 16, 16)
-    return None
+            yield Rect(cx-8, cy-8, 16, 16)
+
+
+def ore_target(tasker, frame, *, full_gold=False):
+    return next(ore_targets(tasker, frame, full_gold=full_gold), None)
 
 
 def mine_pointer(tasker, frame):
@@ -233,8 +238,9 @@ def mine_pointer(tasker, frame):
 def collect_mine(tasker, engine, frame, stop_event, report):
     deadline = monotonic() + 15
     followed = False
-    clicked = False
-    result = ""
+    target = None
+    collected = []
+    total = 0
     # 落地时镜头会移动。等镜头停下再找矿，奇遇可以立即点击。
     locate_at = monotonic() + 0.4
     while True:
@@ -246,26 +252,45 @@ def collect_mine(tasker, engine, frame, stop_event, report):
             started = monotonic()
             frame = fight_slime(tasker, slime, stop_event, report)
             deadline += monotonic() - started
-        if not result:
-            result = mine_message(engine, original, clicked)
-            if result:
-                if result != "点击矿石后已检测到奖励":
-                    return frame, result
-                # 和委托一样，给最后一次采集触发的奇遇留出出现时间。
-                deadline = monotonic() + 3
-            elif slime:
-                # 奇遇会打断寻路，回到地图后按新画面定位；收到采集结果就不再点击。
-                followed = clicked = False
-                locate_at = monotonic() + 0.4
-        # 截图本身也耗时。最后一帧查过史莱姆后才能离开地图。
-        if monotonic() >= deadline:
+        result = mine_message(engine, original, target is not None or bool(collected))
+        if result == "已达每周采集上限":
+            return frame, result
+        if result == "矿石已被采走" and (target is not None or not collected):
+            return frame, result
+        if target is not None and result == REWARD:
+            collected.append(target)
+            logger.info("本次分享已确认采集 %d 处大矿", len(collected))
+            target = None
+            # 等奖励飘字消退，同时观察这次采集触发的奇遇。
+            locate_at = monotonic() + 3
+            deadline = locate_at + 15
+        elif slime:
+            # 奇遇会打断寻路，战后只按新画面重新定位未确认的目标。
+            followed = False
+            target = None
+            locate_at = max(locate_at, monotonic() + 0.4)
+        now = monotonic()
+        if now >= deadline:
             break
-        if not clicked and monotonic() >= locate_at and on_map(tasker, frame):
-            target = ore_target(tasker, frame)
-            if target:
+        locating = target is None and now >= locate_at
+        # 上一处的飘字仍在时不能把它算作下一处的奖励。
+        if locating and collected and (len(collected) >= total or result):
+            break
+        if locating and on_map(tasker, frame):
+            # 以首次看到的可采矿数为限。镜头可能已移动，每次都从当前画面选矿。
+            visible = list(ore_targets(tasker, frame))
+            if not collected:
+                total = len(visible)
+            for box in visible:
+                if any(abs(box.x - old.x) < box.w and abs(box.y - old.y) < box.h for old in collected):
+                    continue
+                target = box
+                break
+            if target is not None:
                 tap(tasker, target, stop_event, delay=0.15)
-                logger.info("已点击可采集矿石")
-                clicked = True
+                logger.info("已点击可采集矿石，本次分享第 %d 处", len(collected) + 1)
+            elif collected:
+                break
             elif not followed:
                 pointer = mine_pointer(tasker, frame)
                 if pointer:
@@ -274,10 +299,10 @@ def collect_mine(tasker, engine, frame, stop_event, report):
                     followed = True
         check_stop(stop_event, 0.15)
         frame = capture(tasker.controller)
-    if result:
-        return frame, result
-    if clicked:
+    if target is not None:
         return frame, "已点击矿石，未确认采集结果"
+    if collected:
+        return frame, REWARD if len(collected) == 1 else f"本次分享已确认采集 {len(collected)} 处大矿"
     return frame, "已点击矿石指引，未确认采集结果" if followed else "当前视野内未找到可采集的大矿"
 
 

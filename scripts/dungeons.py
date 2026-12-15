@@ -17,7 +17,7 @@ CONFIRM = (276, 522, 188, 65)
 REWARD_BUTTON = (286, 878, 223, 71)
 REWARDS = (0, 595, 173, 132)
 PARTY_FLAG = (14, 175, 61, 180)
-LEADER_WAIT = 180
+LEADER_WAIT = 90
 JOIN_SETTLE = 2
 
 
@@ -128,7 +128,7 @@ def settle(tasker, engine, frame, stop, claim_rewards):
     for index, like in enumerate(likes.filtered_results):
         if index and not recognize(tasker, frame, "dungeon_like", tuple(like.box), threshold=0.88).hit:
             continue
-        tap(tasker, Rect(*like.box), stop, delay=0.2)
+        tap(tasker, Rect(*like.box), stop, delay=0.5)
         frame = capture(tasker.controller)
         if not recognize(tasker, frame, "dungeon_rewards", REWARDS).hit:
             raise SystemExit("点赞后已离开副本结算画面，停止操作。")
@@ -304,12 +304,12 @@ def watch_dungeons(tasker, report, stop_event, targets, *, claim_rewards=False):
                         waiting_since = monotonic()
                     elif monotonic() - waiting_since >= LEADER_WAIT:
                         leave_team(tasker, flag, stop_event)
-                        report("dungeons", "running", count, "等待队长超过 3 分钟，已退出队伍，返回界域。")
+                        report("dungeons", "running", count, f"等待队长满 {LEADER_WAIT} 秒，已退出队伍，返回界域。")
                         waiting_since = None
                         phase = "left"
                         continue
                     if phase != "team":
-                        report("dungeons", "running", count, "已在队伍中，等待队长开启所选副本，最多 3 分钟。")
+                        report("dungeons", "running", count, f"已在队伍中，等待队长开启所选副本，最多 {LEADER_WAIT} 秒。")
                     phase = "team"
                     pending_until = 0
                     loading_until = monotonic() + 12

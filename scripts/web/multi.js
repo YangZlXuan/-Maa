@@ -137,7 +137,7 @@ function render(card) {
     check ? (command === "start" && !state.ready ? "请回到家园，关闭弹窗后重新检测。" : "请检查游戏画面后重新检测。") :
     noPages ? "请至少选择一项奖励。" :
     noDungeons ? "请先选择要加入的副本和难度。" :
-    command === "dungeons" ? cost || "从当前画面接管，队长 3 分钟未开本自动退队。" :
+    command === "dungeons" ? cost || "从当前画面接管，队长 1 分 30 秒未开本自动退队。" :
     invalidLoops ? "循环次数请输入 1 到 999 之间的整数。" :
     command === "food" ? "每轮扫描完整路线，全部食材达到采集上限时提前结束。" : cost;
   card.command = !state ? "connect" : active ? "stop" : check ? "check" : command;
