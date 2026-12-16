@@ -136,7 +136,8 @@ def on_map(tasker, frame):
     if back and menu:
         return True
     # 远距离拖图时，指引和头像可同时盖住返回键与菜单，改用地图两端的探索图标和旗帜确认。
-    return (recognize(tasker, frame, "ignis_apple", (368, 880, 70, 72)).hit
+    # 720×1280 缩放后探索图标实测约 0.916，仅放宽此图标，旗帜仍用原阈值。
+    return (recognize(tasker, frame, "ignis_apple", (368, 880, 70, 72), threshold=0.90).hit
             and recognize(tasker, frame, "ignis_flag", (20, 93, 48, 52)).hit)
 
 

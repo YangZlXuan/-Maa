@@ -1,5 +1,6 @@
 # 本机运行记录、测试和交接文档
 /logs/
+/log/error/
 /output/
 /scripts/tests/
 /HANDOFF.md

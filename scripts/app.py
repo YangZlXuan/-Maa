@@ -8,8 +8,10 @@ import argparse
 import json
 import logging
 import re
+import subprocess
 import time
 import webbrowser
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from threading import Event, Lock, Thread
@@ -27,7 +29,7 @@ import role_binding
 import weekly_mines
 from check_mumu import capture, recognize
 from dungeon_links import DIFFICULTIES
-from project_paths import LOGS, WEB
+from project_paths import ERROR_SCREENSHOTS, LOGS, WEB
 
 
 ADDRESS = check_mumu.DEFAULT_ADDRESS
@@ -102,6 +104,38 @@ def log(message, level="info"):
     priority = {"error": logging.ERROR, "warning": logging.WARNING}.get(level, logging.INFO)
     mode = state["watching"] or ("tasks" if state["started"] is not None else "idle")
     logger.log(priority, "%s  phase=%s mode=%s hits=%s", message, state["phase"], mode, state["hits"])
+
+
+def save_error_screenshots(cancel):
+    """只截出错实例的游戏画面，截图失败不能覆盖原来的异常。"""
+    device = check_mumu.DEVICE
+    if not device or not check_mumu.ADB:
+        logger.warning("模拟器尚未连接，无法保存异常截图。")
+        return
+    folder = ERROR_SCREENSHOTS / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    instance = state["instance"]
+    saved = 0
+    for number in range(1, 4):
+        if cancel.wait(0 if number == 1 else 0.5):
+            break
+        try:
+            if check_mumu.foreground() != check_mumu.GAME_PACKAGE:
+                logger.warning("MuMu %s 游戏不在前台，已停止异常截图。", instance)
+                break
+            # 用绑定设备的原始 PNG，识别控制器失效时也无需重连或操作游戏。
+            image = subprocess.run(
+                [check_mumu.ADB, "-s", device, "exec-out", "screencap", "-p"],
+                capture_output=True, check=True, timeout=3,
+            ).stdout
+            if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("MuMu 未返回 PNG 截图。")
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"mumu-{instance}-{number}.png").write_bytes(image)
+            saved += 1
+        except (SystemExit, Exception) as exc:
+            logger.warning("MuMu %s 第 %d 张异常截图保存失败。%s", instance, number, exc)
+    if saved:
+        logger.info("MuMu %s 已保存 %d/3 张异常截图，目录 %s", instance, saved, folder)
 
 
 def wait_for_recovery(error, cancel):
@@ -249,6 +283,7 @@ def run_task(pages, scroll_mode, watching, mine_channels):
     except (SystemExit, Exception) as exc:
         phase, error = "error", str(exc) or type(exc).__name__
         logger.exception("任务中断 device=%s pages=%s watching=%s", check_mumu.DEVICE, pages, watching)
+        save_error_screenshots(stop_event)
 
     with lock:
         if pages or watching:
@@ -310,6 +345,7 @@ def worker():
             continue  # 已收到下一项任务
         except (SystemExit, Exception) as exc:
             logger.exception("自动守候中断 device=%s", check_mumu.DEVICE)
+            save_error_screenshots(requested)
             with lock:
                 if requested.is_set():
                     continue

@@ -164,12 +164,10 @@ def camera(atlas, frame, small=False):
     return x + i + w // 2, y + j + h // 2
 
 
-def swipe(tasker, stop, start, end, duration, settle):
+def swipe(tasker, stop, start, end, duration):
     check_stop(stop)
     if not tasker.controller.post_swipe(*start, *end, duration).wait().succeeded:
         raise ConnectionError("拖动伊格尼斯地图失败。")
-    check_stop(stop, settle)
-    return map_frame(tasker, stop)
 
 
 def focus_column(frame, px, py, small):
@@ -201,31 +199,46 @@ def horizontal(tasker, stop, direction):
     # 540×960 实测含惯性约移动 307 像素，即 4 格。
     dx = 211 * direction
     x = 270 - dx // 2
-    return swipe(tasker, stop, (x, 448), (x + dx, 448), 370, 0.56)
+    swipe(tasker, stop, (x, 448), (x + dx, 448), 370)
+    check_stop(stop, 0.56)
+    return map_frame(tasker, stop)
 
 
-def locate(tasker, atlas, frame, point, stop):
-    """换行、跨区域或采集返回时，先用总览重新定位目标视野。"""
-    if not on_map(tasker, frame):
-        raise SystemExit("食材扫描已离开地图，未继续拖动。")
-    # 标题可能先于地图出现。只点一次，在同一个 3 秒窗口内等到视野能对齐。
-    tap(tasker, Rect(439, 125, 12, 12), stop, delay=0)
-    deadline = monotonic() + 3
-    error = "点击小地图后 3 秒内未识别到伊格尼斯总览，停止定位。"
-    check_stop(stop, 0.5)
+def wait_for_overview(tasker, atlas, point, stop, *, previous_distance=None):
+    """每次打开或拖动后只截图，返回同一帧的总览和定位结果。"""
+    deadline = monotonic() + 5
+    tx, ty = point
+    after_pan = previous_distance is not None
+    action = "拖动总览" if after_pan else "点击小地图"
+    error = "未识别到伊格尼斯总览，停止定位。"
+    # 打开动画和拖动惯性都计入 5 秒。惯性期间底图也能匹配，但坐标仍在变化。
+    check_stop(stop, 1.9 if after_pan else 0.5)
     while (now := monotonic()) < deadline:
         frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
         deadline += paused
         if overview(tasker, frame) and monotonic() <= deadline:
             try:
                 x, y = camera(atlas, frame)
-                break
             except ViewNotAligned as exc:
                 error = str(exc)
+            else:
+                if monotonic() > deadline:
+                    break
+                # 拖动后可能先截到旧帧。未靠近目标时继续观察，不再补拖。
+                if not after_pan or abs(x - tx) + abs(y - ty) < previous_distance:
+                    return frame, x, y
+                error = "未向目标区域移动，停止定位。"
         next_check = min(now + 0.3, deadline)
         check_stop(stop, max(0, next_check - monotonic()))
-    else:
-        raise SystemExit(error)
+    raise SystemExit(f"{action}后 5 秒内{error}")
+
+
+def locate(tasker, atlas, frame, point, stop):
+    """换行、跨区域或采集返回时，先用总览重新定位目标视野。"""
+    if not on_map(tasker, frame):
+        raise SystemExit("食材扫描已离开地图，未继续拖动。")
+    tap(tasker, Rect(439, 125, 12, 12), stop, delay=0)
+    frame, x, y = wait_for_overview(tasker, atlas, point, stop)
     tx, ty = point
     # 头像会盖住缩放滑轨的起点或终点。始终保持打开总览时的默认倍率，只在中间平移。
     # 默认倍率每格 12 像素，底图每格 8 像素。拖动含惯性，取屏幕距离的一半再重新定位。
@@ -234,13 +247,8 @@ def locate(tasker, atlas, frame, point, stop):
         dx = max(-270, min(270, round((tx - x) * scale / 2)))
         dy = max(-398, min(398, round((ty - y) * scale / 2)))
         x0, y0 = 266 + dx // 2, 455 + dy // 2
-        frame = swipe(tasker, stop, (x0, y0), (x0 - dx, y0 - dy), 480, 1.9)
-        if not overview(tasker, frame):
-            raise SystemExit("移动视野时离开伊格尼斯总览。")
-        nx, ny = camera(atlas, frame)
-        if abs(nx - tx) + abs(ny - ty) >= abs(x - tx) + abs(y - ty):
-            raise SystemExit("伊格尼斯总览未向目标区域移动，停止定位。")
-        x, y = nx, ny
+        swipe(tasker, stop, (x0, y0), (x0 - dx, y0 - dy), 480)
+        frame, x, y = wait_for_overview(tasker, atlas, point, stop, previous_distance=abs(x - tx) + abs(y - ty))
     px, py = round(270 + (tx - x) * scale), round(480 + (ty - y) * scale)
     column = focus_column(frame, px, py, small=False)
     if column is None:

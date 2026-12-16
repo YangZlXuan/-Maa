@@ -60,8 +60,8 @@ function describe(state) {
     return [modes.gold, `普通金矿 ${state.hits} / ${state.gold_total || "—"} 次`, state.hits, state.gold_total];
   }
   if (state.watching === "mines") {
-    const names = state.mine_channels.map(c => channels[c]).join("、");
-    return [modes.mines, `${names} · 点击分享 ${state.hits} 次`];
+    const status = state.phase === "done" ? "已达到每周采集上限" : state.mine_channels.map(c => channels[c]).join("、");
+    return [modes.mines, `${status} · 点击分享 ${state.hits} 次`];
   }
   if (state.watching === "dungeons") {
     const selection = dungeonSummary(state.dungeon_targets, state.dungeon_claim_rewards);

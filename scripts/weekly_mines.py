@@ -160,8 +160,11 @@ def read_text(engine, gray):
 def mine_message(engine, frame, clicked=False):
     # 只在点击之后读取游戏飘字。被抢先的分享不占次数，不能用点击量推算上限。
     text = read_text(engine, frame[190:345, :, 1].copy())
-    if (any(word in text for word in ("本周", "每周", "大矿", "采集次数"))
-            and any(word in text for word in ("上限", "次数已满", "次数已用完", "次数不足"))):
+    # 飘字叠在聊天气泡上时，OCR 可能把“本周”读成“禾周”，仍可用完整的精矿上限提示确认。
+    if "精矿数量已达上限" in text or (
+        any(word in text for word in ("本周", "每周", "大矿", "采集次数"))
+        and any(word in text for word in ("上限", "次数已满", "次数已用完", "次数不足"))
+    ):
         return "已达每周采集上限"
     if "储量耗尽" in text or "已自动取消追踪" in text or "已被采集" in text or "大矿已被" in text:
         return "矿石已被采走"
@@ -347,7 +350,7 @@ def watch_mines(tasker, report, stop_event, channels, count=0):
             if not result:
                 frame, result = collect_mine(tasker, engine, frame, stop_event, report)
             if result == "已达每周采集上限":
-                report("mines", "done", count, "已达每周采集上限，监视结束。")
+                report("mines", "done", count, "已达到每周采集上限，监视结束。")
                 return
             report("mines", "running", count, f"{result}。")
             if not checking_extras:

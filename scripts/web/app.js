@@ -157,6 +157,7 @@ function render() {
     active && food ? `${mapName} · ${round} · ${total ? `已扫描 ${completed} / ${total} 个视野` : "正在定位地图边界…"}` :
     active && gold ? (total ? `采集金矿 · 已完成 ${completed} / ${total} 次` : "正在确认金矿采集次数…") :
     active && mines ? (channels ? `常驻界域，每分钟检查${channels}` : "仅监视界域频道的大矿分享") :
+    mines && phase === "done" ? "已达到每周采集上限，监视结束。" :
     active && dungeons ? `大佬带副本 · 已选 ${state.dungeon_targets.length} 组` :
     active ? "正在执行任务，可将 MuMu 最小化" :
     phase === "checking" ? "正在检测模拟器和游戏画面…" :
