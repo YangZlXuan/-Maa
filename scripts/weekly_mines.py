@@ -3,6 +3,7 @@
 import logging
 import re
 
+import cv2
 import numpy as np
 from maa.define import Rect
 from maa.pipeline import JTemplateMatch
@@ -20,6 +21,7 @@ CHANNELS = {"realm": "界域", "guild": "公会", "private": "私聊"}
 CHAT_TABS = (0, 512, 74, 366)
 CHECK_INTERVAL = 60
 REWARD = "点击矿石后已检测到奖励"
+SHARE_TIMEOUT = "传送超时，已跳过本条分享"
 logger = logging.getLogger("assistant.mines")
 
 
@@ -173,14 +175,24 @@ def mine_message(engine, frame, clicked=False):
     return ""
 
 
+def unobstructed_chat(tasker, frame, channel):
+    # 弹窗下的标题仍可能匹配，检查聊天栏左下角的亮度和收起按钮。
+    return (in_channel(tasker, frame, channel)
+            and frame[900:947, :53].mean() >= 190
+            and recognize(tasker, frame, "chat_close", (0, 885, 62, 71)).hit
+            and not recognize(tasker, frame, "confirm", (276, 522, 188, 65)).hit)
+
+
 def follow_share(tasker, engine, channel, stop_event):
     # 跨地图有“是否立即前往<…>”确认，同一地图可能直接显示追踪。
     started = monotonic()
     confirmed = False
-    while monotonic() - started < 20:
+    while True:
         check_stop(stop_event, 0.1)
         frame = capture(tasker.controller)
         if not confirmed and recognize(tasker, frame, "mine_travel", (75, 405, 346, 65), threshold=0.89).hit:
+            if monotonic() - started >= 20:
+                break
             tap(tasker, button(tasker, frame, "confirm", (276, 522, 188, 65)), stop_event, delay=0.3)
             logger.info("确认大矿传送 channel=%s", channel)
             confirmed = True
@@ -192,8 +204,13 @@ def follow_share(tasker, engine, channel, stop_event):
         message = mine_message(engine, frame)
         if message:
             return frame, message
-        if monotonic() - started > 1.5 and in_channel(tasker, frame, channel) and not mine_link(tasker, frame):
-            return frame, "分享已失效"
+        elapsed = monotonic() - started
+        # 同屏其他绿色分享可能一直存在，不能据此判定本次传送仍在进行。
+        if (not confirmed and elapsed > 1.5 and (elapsed >= 20 or not mine_link(tasker, frame))
+                and unobstructed_chat(tasker, frame, channel)):
+            return frame, SHARE_TIMEOUT if elapsed >= 20 else "分享已失效"
+        if elapsed >= 20:
+            break
     raise SystemExit("未确认大矿传送结果，已停止。请检查游戏画面。")
 
 
@@ -324,6 +341,7 @@ def watch_mines(tasker, report, stop_event, channels, count=0):
     next_check = monotonic() + CHECK_INTERVAL
     plan = f"每分钟检查{names}。" if extra else "仅监视界域。"
     first_scan = True
+    skipped = None
     while True:
         check_stop(stop_event)
         # 同一个设备顺序操作。采集中的角色不被定时切换打断。
@@ -342,10 +360,23 @@ def watch_mines(tasker, report, stop_event, channels, count=0):
                 first_scan = False
             if not link:
                 continue
+            # 公会和私聊按分钟巡查。常驻界域中，新消息会把刚才的分享向上推，
+            # 直接比对发送者和矿名，避免旧链接换了坐标又被点击。
+            if not checking_extras and skipped is not None:
+                y, share, until = skipped
+                area = frame[link.y-38:link.y+22, 166:425]
+                if (link.y <= y + 3 and monotonic() < until
+                        and cv2.matchTemplate(area, share, cv2.TM_CCOEFF_NORMED).max() >= 0.93):
+                    continue
+                skipped = None
+            before = frame
             tap(tasker, link, stop_event, delay=0.15)
             count += 1
             report("mines", "running", count, f"已点击{CHANNELS[channel]}的大矿分享，正在查看追踪状态。")
             frame, result = follow_share(tasker, engine, channel, stop_event)
+            if not checking_extras and result in (SHARE_TIMEOUT, "分享已失效", "矿石已被采走"):
+                share = before[link.y-35:link.y+19, 166:425].copy()
+                skipped = link.y, share, monotonic() + CHECK_INTERVAL
             if not result:
                 frame, result = collect_mine(tasker, engine, frame, stop_event, report)
             if result == "已达每周采集上限":
