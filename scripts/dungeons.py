@@ -1,14 +1,13 @@
 """界域副本招募。只加入选定的副本与难度，已入队时由队长发起下一局。"""
 
 import re
-from time import monotonic
 
 import cv2
 from maa.define import Rect
 from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
-from check_mumu import capture, recognize
+from check_mumu import capture, recognize, task_time as monotonic
 from claim_rewards import button, check_stop, fight_slime, on_map, slime_target, tap
 from dungeon_links import find_link
 from weekly_mines import in_channel, open_channel, read_text, scroll_realm

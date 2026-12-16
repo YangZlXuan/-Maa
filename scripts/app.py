@@ -161,7 +161,7 @@ def wait_for_recovery(error, cancel):
             state.update(restarting=True, ready=False)
             log(f"连续 {attempt} 次恢复失败，正在重启《杖剑传说》。", "warning")
         logger.warning("恢复原因 device=%s channels=%s slime=%s", check_mumu.DEVICE, state["mine_channels"],
-                       state["slime_status"], exc_info=True)
+                       state["slime_status"], exc_info=error)
     if attempt < len(RECOVERY_DELAYS):
         claim_rewards.check_stop(cancel, delay)
         return None
@@ -179,12 +179,33 @@ def wait_for_recovery(error, cancel):
     return tasker
 
 
-def recovered():
+def recovered(message="继续监视"):
     # 调用处已持有 lock。
     if state["recovery"]:
         action = "游戏重启" if state["restarting"] else f"第 {state['recovery']} 次"
-        log(f"{action}恢复成功，继续监视。", "success")
+        log(f"{action}恢复成功，{message}。", "success")
         state.update(recovery=0, restarting=False)
+
+
+def recover_frame(controller, error):
+    """保留任务调用位置，只重连原设备并补读画面，不重发任何输入。"""
+    while state["recovery"] < len(RECOVERY_DELAYS):
+        wait_for_recovery(error, stop_event)
+        try:
+            check_mumu.connect_controller(controller)
+            claim_rewards.check_stop(stop_event)
+            frame = check_mumu.read_frame(controller)
+        except check_mumu.GameClosed:
+            raise
+        except ConnectionError as exc:
+            claim_rewards.check_stop(stop_event)
+            error = exc
+            continue
+        with lock:
+            claim_rewards.check_stop(stop_event)
+            recovered("已重新读取游戏画面，从中断处继续任务")
+        return frame
+    raise ConnectionError(f"连续 {len(RECOVERY_DELAYS)} 次重连仍无法读取游戏画面。{error}") from error
 
 
 def report(page, status, count, message):
@@ -244,26 +265,28 @@ def run_task(pages, scroll_mode, watching, mine_channels):
                 with lock:
                     if state["slime_status"] == "checking":
                         state["slime_status"] = "watching"
-                if watching == "mines":
-                    if state["slime_status"] == "fighting":
-                        claim_rewards.wait_for_slime(tasker, stop_event, report)
-                    weekly_mines.watch_mines(tasker, report, stop_event, mine_channels, state["hits"])
-                elif watching == "gold":
-                    gold_mining.run(tasker, report, stop_event)
-                elif watching == "food":
-                    daily_food.run(tasker, report, stop_event, loops=state["food_loops"])
-                elif watching == "dungeons":
-                    dungeons.watch_dungeons(tasker, report, stop_event, state["dungeon_targets"],
-                                             claim_rewards=state["dungeon_claim_rewards"])
-                elif pages:
-                    claim_rewards.run(tasker, pages, report, stop_event, scroll_mode)
-                    ready = True
-                else:
+                if not watching and not pages:
                     frame = capture(tasker.controller)
                     ready = all(recognize(tasker, frame, name).hit for name in ("home", "menu"))
+                    break
+                with check_mumu.recover_reads(recover_frame):
+                    if watching == "mines":
+                        if state["slime_status"] == "fighting":
+                            claim_rewards.wait_for_slime(tasker, stop_event, report)
+                        weekly_mines.watch_mines(tasker, report, stop_event, mine_channels, state["hits"])
+                    elif watching == "gold":
+                        gold_mining.run(tasker, report, stop_event)
+                    elif watching == "food":
+                        daily_food.run(tasker, report, stop_event, loops=state["food_loops"])
+                    elif watching == "dungeons":
+                        dungeons.watch_dungeons(tasker, report, stop_event, state["dungeon_targets"],
+                                                 claim_rewards=state["dungeon_claim_rewards"])
+                    elif pages:
+                        claim_rewards.run(tasker, pages, report, stop_event, scroll_mode)
+                        ready = True
                 break
             except (ConnectionError, weekly_mines.ChannelUnavailable) as exc:
-                # 领取、提交、采集或入队可能已经生效，不能从头重跑。
+                # 读画面已经在任务内恢复。领取、提交、采集或入队可能已经生效，不能从头重跑。
                 if pages or watching in ("gold", "food", "dungeons"):
                     raise
                 if isinstance(exc, ConnectionError):
@@ -291,7 +314,8 @@ def run_task(pages, scroll_mode, watching, mine_channels):
         state.update(phase=phase, ready=ready, error=error, started=None)
         if not error:
             recovered()
-        restart_interrupted = state["restarting"]
+        # 若重连期间手动停止，也不能把失联的控制器交给空闲守候再次重连。
+        recovery_interrupted = state["restarting"] or state["recovery"] > 0
         state.update(recovery=0, restarting=False)
         if error:
             log(error, "warning" if phase == "stopped" else "error")
@@ -300,7 +324,7 @@ def run_task(pages, scroll_mode, watching, mine_channels):
             log("星光史莱姆自动守候已开启。" + ("已识别家园，可以开始领取。" if ready else "领奖前请回家园重新检测。"), "success")
         # 没有连接或上次奇遇战斗未确认时，保留现场，避免重复点击。
         checking = not pages and not watching
-        if (restart_interrupted or tasker is None or (checking and error)
+        if (recovery_interrupted or tasker is None or (checking and error)
                 or (phase == "error" and state["slime_status"] == "fighting")):
             state["slime_status"] = "error"
             return None

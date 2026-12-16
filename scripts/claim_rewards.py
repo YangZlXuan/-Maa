@@ -5,13 +5,12 @@
 """在家园时，从项目根目录运行 uv run scripts/claim_rewards.py。委托会交出已有材料，只用当日免费额度。"""
 
 from threading import Event
-from time import monotonic
 
 import numpy as np
 from maa.define import Rect
 from maa.pipeline import JColorMatch, JTemplateMatch
 
-from check_mumu import capture, click, connect, recognize, single_input
+from check_mumu import capture, click, connect, recognize, single_input, task_time as monotonic
 
 
 PAGES = {"daily": "日常", "weekly": "周常", "commission": "委托", "achievement": "成就"}

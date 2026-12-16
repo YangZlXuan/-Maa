@@ -9,7 +9,7 @@ from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
 import ignis_map
-from check_mumu import capture
+from check_mumu import capture, task_time
 from claim_rewards import check_stop, fight_slime, on_map, slime_target, tap
 from food_targets import FOODS, ICE_FRUIT, targets
 from ignis_coords import position
@@ -72,8 +72,8 @@ def result(engine, frame, kind):
 def gather(tasker, engine, kind, box, stop, report, count):
     report("food", "running", count, f"发现{kind}，等待角色寻路和采集。")
     tap(tasker, box, stop, delay=0.15)
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
+    deadline = task_time() + 30
+    while task_time() < deadline:
         check_stop(stop, 0.12)
         frame = capture(tasker.controller)
         # 食材已经点过。邀请期间只读上方短暂的掉落提示，不处理传送或奇遇。

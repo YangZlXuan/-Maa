@@ -1,13 +1,12 @@
 """通过罗拉来源采集金矿，一轮只使用开始时的可用体力。"""
 
 import re
-from time import monotonic
 
 import numpy as np
 from winrt.windows.globalization import Language
 from winrt.windows.media.ocr import OcrEngine
 
-from check_mumu import capture, recognize
+from check_mumu import capture, recognize, task_time as monotonic
 from claim_rewards import auto_running, button, check_stop, fight_slime, on_map, slime_target, tap, wait_for_map
 from weekly_mines import CHANNELS, in_channel, mine_message, ore_target, read_text
 

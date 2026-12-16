@@ -2,7 +2,6 @@
 
 import logging
 import re
-from time import monotonic
 
 import numpy as np
 from maa.define import Rect
@@ -12,7 +11,7 @@ from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
 from winrt.windows.media.ocr import OcrEngine
 from winrt.windows.storage.streams import Buffer
 
-from check_mumu import capture, recognize
+from check_mumu import capture, recognize, task_time as monotonic
 from claim_rewards import button, check_stop, fight_slime, on_map, slime_target, tap
 
 
@@ -94,7 +93,7 @@ def scroll_realm(tasker, frame, stop_event):
     # 在聊天列表右侧空白处上滑，向下翻到最新消息，避开消息链接和输入栏。
     check_stop(stop_event)
     if not tasker.controller.post_swipe(510, 719, 510, 539, 270).wait().succeeded:
-        raise ConnectionError("向 MuMu 发送界域滚动操作失败。")
+        raise SystemExit("无法确认界域滚动结果，已停止以免重复操作。")
     logger.info("界域下翻到最新消息，原因=%s", reason)
     check_stop(stop_event, 0.4)
     return capture(tasker.controller)

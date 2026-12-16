@@ -1,13 +1,12 @@
 """伊格尼斯 540×960 地图。总览白框表示视野，右上角坐标只表示人物。"""
 
 import logging
-from time import monotonic
 
 import cv2
 import numpy as np
 from maa.define import Rect
 
-from check_mumu import capture, recognize
+from check_mumu import capture, recognize, task_time as monotonic
 from claim_rewards import button, check_stop, fight_slime, on_map, slime_target, tap, wait_for_map
 from project_paths import RESOURCE
 from weekly_mines import CHANNELS, in_channel

@@ -26,6 +26,8 @@ DEVICE = ""
 DEFAULT_ADDRESS = ("127.0.0.1", 17635)
 GAME_PACKAGE = "com.leiting.zjcs"
 MUMU_DESKTOP = "app.lawnchair"
+_recover_frame = None
+_paused = 0.0
 
 
 class GameClosed(ConnectionError):
@@ -92,7 +94,40 @@ def game_exited():
     return result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip()
 
 
+@contextmanager
+def recover_reads(handler):
+    """每个模拟器进程只串行执行一个任务，离开任务后恢复普通截图。"""
+    global _recover_frame, _paused
+    _recover_frame = handler
+    try:
+        yield
+    finally:
+        _recover_frame = None
+        _paused = 0.0
+
+
+def task_time():
+    """识别和操作计时扣除断线时间，控制台用时和采集时间仍取真实时间。"""
+    return time.monotonic() - _paused
+
+
 def capture(controller, *, launching=False):
+    global _paused
+    if launching or _recover_frame is None:
+        return read_frame(controller, launching=launching)
+    # 前台查询本身也可能超时，从第一次读取前开始计时。
+    started = time.monotonic()
+    try:
+        return read_frame(controller)
+    except GameClosed:
+        raise
+    except ConnectionError as exc:
+        frame = _recover_frame(controller, exc)
+        _paused += time.monotonic() - started
+        return frame
+
+
+def read_frame(controller, *, launching=False):
     package = foreground()
     if launching and package in (MUMU_DESKTOP, None):
         return None  # 冷启动过程中，安卓窗口可能短暂为空。
@@ -123,6 +158,14 @@ def recognize(tasker, frame, name, roi=None, threshold=0.93):
     return job.get().nodes[0].recognition
 
 
+def connect_controller(controller):
+    if not controller.post_connection().wait().succeeded:
+        raise ConnectionError(f"连接 {DEVICE} 失败，请检查 MuMu 实例和本地 ADB。")
+    # 重连后也必须沿用模板坐标，Maa 同时负责将输入映射回设备实际尺寸。
+    if not controller.set_screenshot_target_short_side(540):
+        raise SystemExit("无法将截图短边设为 540 像素。")
+
+
 def connect():
     global ADB, DEVICE
     if not DEVICE:
@@ -133,11 +176,7 @@ def connect():
     Tasker.set_stdout_level(LoggingLevelEnum.Error)
     Tasker.set_save_on_error(False)
     controller = AdbController(ADB, DEVICE, MaaAdbScreencapMethodEnum.Encode, MaaAdbInputMethodEnum.AdbShell)
-    if not controller.post_connection().wait().succeeded:
-        raise ConnectionError(f"连接 {DEVICE} 失败，请检查 MuMu 实例和本地 ADB。")
-    # Maa 同时将点击和滑动坐标映射回设备原始尺寸，业务代码无需二次换算。
-    if not controller.set_screenshot_target_short_side(540):
-        raise SystemExit("无法将截图短边设为 540 像素。")
+    connect_controller(controller)
     resource = Resource()
     tasker = Tasker()
     if not resource.post_bundle(RESOURCE).wait().succeeded or not tasker.bind(resource, controller):
@@ -147,7 +186,8 @@ def connect():
 
 def click(tasker, box, delay=1.25):
     if not tasker.controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
-        raise ConnectionError("向 MuMu 发送点击失败。")
+        # 点击可能已生效，不能让监视任务按连接故障重新执行。
+        raise SystemExit("无法确认 MuMu 点击结果，已停止以免重复操作。")
     time.sleep(delay)  # 等待界面过渡动画结束
 
 
