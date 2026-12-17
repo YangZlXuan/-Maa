@@ -81,7 +81,7 @@ def close_overview(tasker, stop):
     if not tasker.controller.post_click_key(4).wait().succeeded:
         raise ConnectionError("关闭伊格尼斯总览失败。")
     # 返回动画或消息可能挡住地图。只按一次返回，后续只截图，不重复操作。
-    deadline = monotonic() + 3
+    deadline = monotonic() + 5
     check_stop(stop, 0.5)
     while (now := monotonic()) < deadline:
         frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
@@ -90,7 +90,7 @@ def close_overview(tasker, stop):
             return frame
         next_check = min(now + 0.3, deadline)
         check_stop(stop, max(0, next_check - monotonic()))
-    raise SystemExit("关闭伊格尼斯总览后 3 秒内未确认返回采集地图，停止定位。")
+    raise SystemExit("关闭伊格尼斯总览后 5 秒内未确认返回采集地图，停止定位。")
 
 
 def dismiss_teleport(tasker, frame, stop):
