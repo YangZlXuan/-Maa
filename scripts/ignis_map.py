@@ -129,7 +129,8 @@ def enter(tasker, stop, report):
             raise SystemExit("未识别到家园右下角的「世界」入口，请检查是否有遮挡。")
         tap(tasker, entry, stop)
         frame = map_frame(tasker, stop)
-    button(tasker, frame, "ignis_world_open", (428, 878, 110, 82))
+    if not recognize(tasker, frame, "ignis_world_open", (428, 878, 110, 82)).hit:
+        raise SystemExit("未识别到世界界面。请退出任务页、活动页或弹窗，回到家园、世界或地图后再开始食材采集。")
     planet = button(tasker, frame, "ignis_planet", (60, 100, 434, 746))
     tap(tasker, planet, stop, delay=1.5)
     for _ in range(32):
@@ -243,8 +244,10 @@ def locate(tasker, atlas, frame, point, stop):
     # 默认倍率每格 12 像素，底图每格 8 像素。拖动含惯性，取屏幕距离的一半再重新定位。
     scale = 1.5
     while abs(tx - x) > 123 or abs(ty - y) > 170:
-        dx = max(-270, min(270, round((tx - x) * scale / 2)))
-        dy = max(-398, min(398, round((ty - y) * scale / 2)))
+        # 两个方向按同一比例缩短。单独截断横向距离会让长斜拖偏向北侧空白区，无法定位。
+        dx, dy = (tx - x) * scale / 2, (ty - y) * scale / 2
+        divisor = max(1, abs(dx) / 270, abs(dy) / 398)
+        dx, dy = round(dx / divisor), round(dy / divisor)
         x0, y0 = 266 + dx // 2, 455 + dy // 2
         swipe(tasker, stop, (x0, y0), (x0 - dx, y0 - dy), 480)
         frame, x, y = wait_for_overview(tasker, atlas, point, stop, previous_distance=abs(x - tx) + abs(y - ty))
