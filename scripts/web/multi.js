@@ -139,7 +139,7 @@ function render(card) {
     noDungeons ? "请先选择要加入的副本和难度。" :
     command === "dungeons" ? cost || "从当前画面接管，队长 1 分 30 秒未开本自动退队。" :
     invalidLoops ? "循环次数请输入 1 到 999 之间的整数。" :
-    command === "food" ? "每轮扫描完整路线，全部食材达到采集上限时提前结束。" : cost;
+    command === "food" ? "每轮沿路线采集食材和宝石，所有采集物都达到上限后提前结束。" : cost;
   card.command = !state ? "connect" : active ? "stop" : check ? "check" : command;
 }
 

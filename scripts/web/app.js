@@ -137,7 +137,7 @@ function render() {
   if ($("foodDialog").open && $("food").disabled) $("foodDialog").close();
   if (food && active) $("foodMap").value = state.food_map;
   const mapName = $("foodMap").selectedOptions[0].textContent;
-  $("foodLast").textContent = state.food_last ? `最近采集 ${state.food_last}` : `${mapName} · 3 种食材`;
+  $("foodLast").textContent = state.food_last ? `最近采集 ${state.food_last}` : `${mapName} · 食材和宝石`;
   if (!sending) $("mines").checked = mines && phase === "running";
   $("mines").disabled = busy || fighting || (active && !mines) || (recovering && phase !== "running");
   $("mineChannels").disabled = locked;

@@ -159,7 +159,7 @@
             <path stroke="#965b2d" d="m14 23 3 14m5-14v15m8-15-3 14M9 30h26"/>
             <rect x="4" y="19" width="36" height="6" rx="3" fill="#ffda84" stroke="#774620"/>
           </svg>
-          <span><b id="foodTitle">每日采集食材</b><small id="foodLast">伊格尼斯 · 3 种食材</small></span>
+          <span><b id="foodTitle">每日采集食材</b><small id="foodLast">伊格尼斯 · 食材和宝石</small></span>
           <span class="map-link">采集设置<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
         </button>
         <button id="dungeons" aria-haspopup="dialog" aria-labelledby="dungeonTitle" aria-describedby="dungeonNote" disabled>
@@ -203,7 +203,7 @@
     <label for="foodLoops">循环次数</label>
     <input id="foodLoops" class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-describedby="loopHint">
     <small id="loopHint">请输入 1 到 999 之间的整数</small>
-    <p id="foodNote">每轮扫描完整路线。全部食材达到采集上限时，助手会提前结束。</p>
+    <p id="foodNote">每轮沿路线采集冰冻海虾、火龙果、冰晶果和宝石。四种采集物都达到上限后提前结束。</p>
     <div class="food-actions">
       <button id="foodCancel">取消</button>
       <button id="foodStart" disabled>开始采集</button>
@@ -225,7 +225,7 @@
     <p>从家园、地图或聊天界面点击“采集金矿”，助手会用当前可用体力采集一轮，最多采集启动时可采的次数。不会购买罗拉、补充体力或使用委托卷轴。此操作与领奖、每周大矿监视分开运行。</p>
     <p>采矿时会优先处理星光史莱姆，战后继续采集，并处理同屏新出现的大金矿。进度只统计普通金矿。点击顶部“停止采集”会停止脚本，游戏内已开始的托管可能仍会继续。</p>
     <h3>每日采集食材</h3>
-    <p>点击“每日采集食材”，选择伊格尼斯并设置循环次数，默认 1 轮，最多 999 轮。每轮扫描完整路线，全部食材达到采集上限时提前结束。运行概览显示当前轮次、本轮已扫描视野数和累计采集次数。每次采集的时间可在运行日志中查看。</p>
+    <p>点击“每日采集食材”，选择伊格尼斯并设置循环次数，默认 1 轮，最多 999 轮。每轮沿路线采集食材和宝石，所有采集物都达到上限后提前结束。运行概览显示当前轮次、本轮已扫描视野数和累计采集次数。每次采集的时间可在运行日志中查看。</p>
     <p>采集食材、托管金矿和监视大矿需分开运行。要切换任务，请先停止当前任务。</p>
     <h3>大佬带副本</h3>
     <p>点击“选择副本”，从下拉列表中选副本并勾选难度。炎狱王座、永霜圣堂、黑岩遗迹可选普通、困难、噩梦、炼狱，冰棱尖塔只可选普通、困难。列表外的副本选“自定义”，按界域招募链接填写完整名称。</p>

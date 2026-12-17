@@ -11,7 +11,7 @@ from winrt.windows.media.ocr import OcrEngine
 import ignis_map
 from check_mumu import capture, task_time
 from claim_rewards import check_stop, fight_slime, on_map, slime_target, tap
-from food_targets import FOODS, ICE_FRUIT, targets
+from food_targets import FOODS, GEM, ICE_FRUIT, targets
 from ignis_coords import position
 from project_paths import LOGS
 from weekly_mines import read_text
@@ -47,10 +47,11 @@ def result(engine, frame, kind):
     # 只读角色上方的奖励飘字，避免聊天、地名及体力数字干扰。
     text = read_text(engine, frame[223:360, 74:466, 1].copy())
     # 实机用“今天已经采集很多普通食材了，把它们留给更需要的人吧”提示限额。
-    # OCR 可能漏掉首字或误读“普通”，保留“食材”与任一段特有提示即可。
-    if "食材" in text and ("采集很多" in text or "留给更需要的人" in text):
+    # OCR 可能漏掉首字或误读“普通”，结合采集类别和提示中的关键词判断。
+    category = GEM if kind == GEM else "食材"
+    if category in text and ("采集很多" in text or "留给更需要的人" in text):
         return "上限"
-    if any(word in text for word in ("今日", "每日", "采集次数", "采集数量", "食材")) and any(
+    if any(word in text for word in ("今日", "每日", "采集次数", "采集数量", category)) and any(
         word in text for word in ("上限", "已用完", "次数已满", "次数不足")
     ):
         return "上限"
@@ -58,7 +59,9 @@ def result(engine, frame, kind):
         return "失效"
     # 冰晶果的掉落名固定为采集目标，只需从奖励飘字确认数量。
     name_pattern = "" if kind == ICE_FRUIT else r"[一-龥]{2,9}"
-    drop = re.search(rf"({name_pattern})[xX×]([124lI])(?!\d)", text)
+    # 宝石按飘字记录实际掉落名和数量，不套用食材的 1、2、4 份限制。
+    amount_pattern = r"[1-9]\d*|[lI]" if kind == GEM else r"[124lI]"
+    drop = re.search(rf"({name_pattern})[xX×]({amount_pattern})(?!\d)", text)
     if drop:
         name = drop[1] or kind
         # 奖励飘字偶尔漏掉首字“多”，普通火龙果仍保留原名。
@@ -180,7 +183,7 @@ def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
                 break
         total_skipped += skipped
         if len(limited) == len(FOODS):
-            reason = f"三种食材均已达到采集上限，第 {current}/{loops} 轮提前结束"
+            reason = f"所有采集物均已达到上限，第 {current}/{loops} 轮提前结束"
             break
     else:
         reason = f"已完成 {loops} 轮扫描"

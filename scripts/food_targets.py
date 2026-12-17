@@ -1,16 +1,19 @@
-"""伊格尼斯地图上的三类食材。"""
+"""伊格尼斯地图上的食材和宝石。"""
 
 from maa.define import Rect
 from maa.pipeline import JTemplateMatch
 
 
 ICE_FRUIT = "冰晶果"
+GEM = "宝石"
 
-# 绿色部分不参与匹配，只比对冰块内部的纹理和花瓣，避开背景、光圈及粒子动画。
+# 纯绿色区域不参与匹配，避开地面、光圈及粒子动画。
 FOODS = (
     ("冰冻海虾", "food_ice.png", 0.81),
     ("火龙果", "food_red.png", 0.66),
     (ICE_FRUIT, "food_blue.png", 0.60),
+    # 保留彩色晶体和石座内部，排除右下角的闪光。
+    (GEM, "food_gem.png", 0.72),
 )
 
 
