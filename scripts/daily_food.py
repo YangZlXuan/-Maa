@@ -1,4 +1,4 @@
-"""每日食材采集，扫描伊格尼斯全图或历史采集区域。"""
+"""每日食材采集，扫描伊格尼斯全图或内置和本机发现的采集区域。"""
 
 import csv
 import logging
@@ -154,11 +154,9 @@ def run(tasker, report, stop, *, loops=1, optimize=False, scanned=0, skipped=0,
     # 进入地图前确定路线，同一任务的各轮沿用本次启动时的坐标。
     atlas = ignis_map.atlas_image()
     if optimize:
-        points = history_points()
-        if not points:
-            raise SystemExit("未找到可用的伊格尼斯采集坐标，请关闭“优化搜索”后先进行全图采集。")
-        route = ignis_map.optimized_route(points)
-        plan = f"伊格尼斯优化搜索，{len(points)} 个历史坐标合并为 {len(route)} 个视野。"
+        route = ignis_map.optimized_route(history_points())
+        defaults = len(ignis_map.DEFAULT_FOOD_CENTERS)
+        plan = f"伊格尼斯优化搜索，内置 {defaults} 个视野，本机补充 {len(route) - defaults} 个，共 {len(route)} 个。"
     else:
         route = ignis_map.scan_route(atlas)
         plan = f"伊格尼斯共 {len(route)} 个视野，按可通行区域逐行扫描。"

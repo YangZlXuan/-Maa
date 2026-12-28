@@ -20,6 +20,30 @@ Y_MIN, Y_MAX = 10, 188
 logger = logging.getLogger("assistant.food")
 
 
+# 由 306 个不同的采集坐标合并出的 84 个视野中心，单位为游戏格，保留半格精度。
+# 已按搜索顺序排列，不能把相邻的中心当作原始采集点再次合并。
+DEFAULT_FOOD_CENTERS = (
+    (255, 173), (261.5, 167.5), (259, 155), (263.5, 153.5), (265, 144),
+    (272.5, 136.5), (254, 136), (247.5, 134), (249, 128.5), (243.5, 117),
+    (244, 114), (230.5, 110), (233.5, 100.5), (233, 74.5), (222.5, 72),
+    (206, 65), (213, 53), (229.5, 49.5), (238, 51), (244.5, 61.5),
+    (242, 35.5), (230.5, 29.5), (221, 38), (189, 47.5), (192, 55),
+    (185.5, 72), (191.5, 82), (198, 83), (190, 105.5), (202.5, 114.5),
+    (215.5, 132.5), (222, 127), (225.5, 133), (231, 155), (248.5, 154),
+    (260.5, 113), (259.5, 109.5), (299, 124), (300, 130.5), (295.5, 144),
+    (299.5, 153.5), (310.5, 120.5), (314.5, 117.5), (310.5, 105), (307.5, 76.5),
+    (308, 64), (320.5, 54), (297, 45.5), (285.5, 59.5), (278, 33),
+    (265.5, 33.5), (261, 26), (258.5, 26), (295, 19.5), (172.5, 63),
+    (159, 69.5), (136, 50.5), (125.5, 47.5), (113.5, 51.5), (88.5, 22.5),
+    (75.5, 29), (53, 32), (55, 50.5), (67, 59.5), (70, 59),
+    (39, 75), (21, 68), (16.5, 51.5), (52, 96.5), (54, 111),
+    (61, 117.5), (73, 115), (106, 133), (116, 137), (149, 122),
+    (162.5, 116), (164, 125), (169.5, 136.5), (182.5, 134.5), (188, 137.5),
+    (194.5, 146), (179.5, 127), (160.5, 103.5), (173.5, 161.5),
+)
+FOOD_VIEW_SPAN = 3
+
+
 def blocking_notice(tasker, frame):
     # 游戏重连时只有屏幕中央被遮住，四角的地图按钮仍能匹配。
     if recognize(tasker, frame, "food_reconnecting", (190, 444, 160, 72)).hit:
@@ -92,27 +116,29 @@ def scan_route(atlas):
 
 
 def optimized_route(points):
-    # 从北到南合并。限制整组的跨度，避免一串相邻点连成超出单屏的长条。
-    # 人物停下的位置会偏离食材，横纵各留在中心 ±1.5 格内，避开地图边缘的按钮。
+    # 只合并默认视野之外的本地记录，避免重复搜索或移动已经确认的中心。
     groups = []
     for x, y in sorted(points, key=lambda p: (-p[1], p[0])):
+        if any(max(abs(x - cx), abs(y - cy)) <= FOOD_VIEW_SPAN / 2 for cx, cy in DEFAULT_FOOD_CENTERS):
+            continue
+        # 从北到南合并，限制整组跨度，避免一串相邻点连成超出单屏的长条。
         for i, (left, right, top, _) in enumerate(groups):
             left, right = min(x, left), max(x, right)
-            if right - left <= 3 and top - y <= 3:
+            if right - left <= FOOD_VIEW_SPAN and top - y <= FOOD_VIEW_SPAN:
                 groups[i] = left, right, top, y
                 break
         else:
             groups.append((x, x, y, y))
 
-    # 在底图上保留半格精度。先查最北一组，之后就近选取视野，减少长距离拖图。
-    centers = [(ORIGIN_X + (left + right) * CELL // 2, ORIGIN_Y - (top + bottom) * CELL // 2)
-               for left, right, top, bottom in groups]
+    # 从默认起点出发，按距离就近插入新增视野，最后转换为底图像素坐标。
+    centers = list(DEFAULT_FOOD_CENTERS)
+    centers.extend(((left + right) / 2, (top + bottom) / 2) for left, right, top, bottom in groups)
     route = []
     while centers:
         point = min(centers, key=lambda p: dist(route[-1], p)) if route else centers[0]
         route.append(point)
         centers.remove(point)
-    return route
+    return [(ORIGIN_X + int(x * CELL), ORIGIN_Y - int(y * CELL)) for x, y in route]
 
 
 def overview(tasker, frame):
