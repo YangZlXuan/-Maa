@@ -1,4 +1,4 @@
-"""每日食材采集，按伊格尼斯总览逐行扫描。"""
+"""每日食材采集，扫描伊格尼斯全图或历史采集区域。"""
 
 import csv
 import logging
@@ -21,22 +21,58 @@ HISTORY = LOGS / "food.csv"
 logger = logging.getLogger("assistant.food")
 
 
-def last_time():
-    if not HISTORY.exists():
-        return ""
-    with HISTORY.open(encoding="utf-8-sig", newline="") as file:
-        rows = csv.reader(file)
+def _decode_history_line(raw, path):
+    # 旧版可能在 GBK 表格末尾追加了 UTF-8 记录，需逐行解码。
+    try:
+        return raw.decode("utf-8-sig"), "utf-8-sig"
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("gbk"), "gbk"
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"无法读取采集记录 {path}，请检查文件是否为 UTF-8 或 GBK 编码。") from exc
+
+
+def _history_rows(path):
+    if not path.exists():
+        return
+    with path.open("rb") as file:
+        rows = csv.reader(_decode_history_line(line, path)[0] for line in file)
         next(rows, None)
-        latest = ""
-        for row in rows:
-            if row:
-                latest = row[0]
-        return latest
+        yield from rows
+
+
+def last_time():
+    latest = ""
+    for row in _history_rows(HISTORY):
+        if row:
+            latest = row[0]
+    return latest
+
+
+def history_points():
+    # 0、1 号共用已发现的位置。只读地图和人物坐标，掉落名称的识别误差不影响路线。
+    points = set()
+    for path in (LOGS / "food.csv", LOGS / "mumu-1" / "food.csv"):
+        for row in _history_rows(path):
+            if len(row) < 6 or row[1].strip() != "伊格尼斯":
+                continue
+            x, y = row[4].strip(), row[5].strip()
+            if not (x.isdecimal() and y.isdecimal() and len(x) <= 3 and len(y) <= 3):
+                continue
+            x, y = int(x), int(y)
+            if ignis_map.X_MIN <= x <= ignis_map.X_MAX and ignis_map.Y_MIN <= y <= ignis_map.Y_MAX:
+                points.add((x, y))
+    return points
 
 
 def record(stamp, kind, reward, coords):
     HISTORY.parent.mkdir(exist_ok=True)
-    with HISTORY.open("a", encoding="utf-8-sig", newline="") as file:
+    # 追加时沿用中文表头的编码，新建或空文件仍写入 UTF-8 BOM。
+    encoding = "utf-8-sig"
+    if HISTORY.exists():
+        with HISTORY.open("rb") as file:
+            _, encoding = _decode_history_line(file.readline(), HISTORY)
+    with HISTORY.open("a", encoding=encoding, newline="") as file:
         writer = csv.writer(file)
         if file.tell() == 0:
             writer.writerow(["采集时间", "地图", "食材外观", "掉落", "人物X", "人物Y"])
@@ -110,16 +146,25 @@ def gather(tasker, engine, kind, box, stop, report, count):
     return count, "未确认"
 
 
-def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
+def run(tasker, report, stop, *, loops=1, optimize=False, scanned=0, skipped=0,
         first_loop=1, count=0, limited=(), prior_skipped=0):
     engine = OcrEngine.try_create_from_language(Language("zh-Hans"))
     if engine is None:
         raise SystemExit("请检查 Windows 中文 OCR，无法确认食材采集结果。")
+    # 进入地图前确定路线，同一任务的各轮沿用本次启动时的坐标。
+    atlas = ignis_map.atlas_image()
+    if optimize:
+        points = history_points()
+        if not points:
+            raise SystemExit("未找到可用的伊格尼斯采集坐标，请关闭“优化搜索”后先进行全图采集。")
+        route = ignis_map.optimized_route(points)
+        plan = f"伊格尼斯优化搜索，{len(points)} 个历史坐标合并为 {len(route)} 个视野。"
+    else:
+        route = ignis_map.scan_route(atlas)
+        plan = f"伊格尼斯共 {len(route)} 个视野，按可通行区域逐行扫描。"
     report("food", "running", count, "正在进入伊格尼斯并定位扫描范围。")
     frame = ignis_map.enter(tasker, stop, report)
-    atlas = ignis_map.atlas_image()
-    route = ignis_map.scan_route(atlas)
-    report("food", "planned", len(route), f"伊格尼斯共 {len(route)} 个视野，按可通行区域逐行扫描。")
+    report("food", "planned", len(route), plan)
     # 仅手动续扫同一任务时带入已确认的上限。正常启动始终从空集合开始。
     limited = set(limited)
     total_skipped = prior_skipped

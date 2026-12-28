@@ -38,6 +38,7 @@ function plan(card) {
     data.channels = ["realm", ...checked(".channels")];
   } else if (command === "food") {
     data = {map: "ignis", loops: card.querySelector(".food-loops").valueAsNumber};
+    if (card.querySelector(".food-optimize").checked) data.optimize = true;
   } else if (command === "dungeons") {
     data = card.dungeonPlan ?? {targets: [], claim_rewards: false};
     if (data.claim_rewards) cost = "副本通关后领奖，每次扣 1 次当日额度，不购买";
@@ -53,7 +54,8 @@ function describe(state) {
   if (state.phase === "checking") return ["检测游戏画面", "等待模拟器响应"];
   if (state.watching === "food") {
     const round = `第 ${state.food_loop || 1}/${state.food_loops || 1} 轮`;
-    return [modes.food, `${round} · 本轮已扫 ${state.food_scanned} / ${state.food_total || "—"} 个视野 · 累计采集 ${state.hits} 次`,
+    const task = state.food_optimize ? modes.food + " · 优化搜索" : modes.food;
+    return [task, `${round} · 本轮已扫 ${state.food_scanned} / ${state.food_total || "—"} 个视野 · 累计采集 ${state.hits} 次`,
       state.food_scanned, state.food_total];
   }
   if (state.watching === "gold") {
@@ -139,7 +141,8 @@ function render(card) {
     noDungeons ? "请先选择要加入的副本和难度。" :
     command === "dungeons" ? cost || "从当前画面接管，队长 1 分 30 秒未开本自动退队。" :
     invalidLoops ? "循环次数请输入 1 到 999 之间的整数。" :
-    command === "food" ? "每轮沿路线采集食材和宝石，所有采集物都达到上限后提前结束。" : cost;
+    command === "food" && data.optimize ? "只查 0、1 号采集过的区域，可能漏掉新位置。" :
+    command === "food" ? "每轮沿全图路线采集食材和宝石，四种采集物都达到上限后提前结束。" : cost;
   card.command = !state ? "connect" : active ? "stop" : check ? "check" : command;
 }
 
@@ -234,6 +237,11 @@ async function refresh() {
         card.querySelector(".scrolls").value = "free";
         card.querySelector(".food-loops").value = "1";
         card.dungeonPlan = null;
+      }
+      // 空闲时保留每台设备尚未提交的选择。
+      if (!card.instance?.state || !instance.state ||
+          (instance.state.watching === "food" && ["running", "stopping"].includes(instance.state.phase))) {
+        card.querySelector(".food-optimize").checked = Boolean(instance.state?.food_optimize);
       }
       card.instance = instance;
       render(card);

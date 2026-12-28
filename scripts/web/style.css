@@ -200,12 +200,13 @@ progress::-moz-progress-bar { background:#349d76 }
 #food:disabled .map-link,#dungeons:disabled .map-link { color:#819687 }
 #foodDialog { width:min(410px,92%); padding:25px }
 #foodDialog label { display:block; font-weight:600; margin:20px 0 6px; font-size:14px }
+#foodDialog .optimize-setting { display:flex; align-items:center; justify-content:space-between; cursor:pointer }
 #foodMap,.food-loops {
   width:100%; border:1px solid #b4d6be; border-radius:9px; background:#f0f7ef;
   font:inherit; color:var(--ink); padding:10px 12px;
 }
 #foodMap { cursor:pointer }
-#loopHint { display:block; font-size:13px; color:var(--muted); margin:5px 0 12px }
+#loopHint,#optimizeHint { display:block; font-size:13px; color:var(--muted); margin:5px 0 12px }
 .food-loops:invalid { border-color:#b14f40; background:#fff6ef }
 .food-loops:invalid + #loopHint { color:#a44333 }
 .food-actions { margin-top:22px }

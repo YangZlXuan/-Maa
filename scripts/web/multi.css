@@ -62,8 +62,8 @@ select {
 button:disabled,select:disabled { cursor:default; opacity:.55 }
 .pages,.channels { gap:6px 15px; flex-wrap:wrap; padding-top:10px; font-size:13px }
 .settings label { gap:5px; cursor:pointer }
-.settings input[type=checkbox] { accent-color:var(--green); width:16px; height:16px; margin:0 }
-.settings .loop-setting { margin-top:10px; gap:10px; flex-wrap:wrap; font-size:14px }
+.settings input[type=checkbox]:not([role=switch]) { accent-color:var(--green); width:16px; height:16px; margin:0 }
+.settings .loop-setting { display:flex; margin-top:10px; gap:10px 18px; flex-wrap:wrap; font-size:14px }
 .loop-setting .food-loops { width:88px; padding:8px 10px }
 .loop-setting span { font-size:13px; color:var(--muted) }
 .controls:has(.loop-setting:not([hidden]) .food-loops:invalid) + .hint { color:#a44333 }

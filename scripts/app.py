@@ -49,7 +49,7 @@ state = {
     "slime_status": "checking", "recovery": 0, "gold_total": 0,
     "role": None, "restarting": False, "ocr_warning": "",
     "food_map": "ignis", "food_scanned": 0, "food_total": 0, "food_last": "",
-    "food_loop": 1, "food_loops": 1,
+    "food_loop": 1, "food_loops": 1, "food_optimize": False,
 }
 
 
@@ -277,7 +277,8 @@ def run_task(pages, scroll_mode, watching, mine_channels):
                     elif watching == "gold":
                         gold_mining.run(tasker, report, stop_event)
                     elif watching == "food":
-                        daily_food.run(tasker, report, stop_event, loops=state["food_loops"])
+                        daily_food.run(tasker, report, stop_event, loops=state["food_loops"],
+                                       optimize=state["food_optimize"])
                     elif watching == "dungeons":
                         dungeons.watch_dungeons(tasker, report, stop_event, state["dungeon_targets"],
                                                  claim_rewards=state["dungeon_claim_rewards"])
@@ -378,7 +379,7 @@ def worker():
 
 
 def start(pages=None, scroll_mode="free", watching="", mine_channels=None, food_loops=1,
-          dungeon_targets=None, dungeon_claim_rewards=False):
+          dungeon_targets=None, dungeon_claim_rewards=False, food_optimize=False):
     stop_event.clear()
     if pages or watching:
         state.update(phase="running", results={}, started=time.monotonic(), elapsed=0, hits=0, gold_total=0)
@@ -389,7 +390,8 @@ def start(pages=None, scroll_mode="free", watching="", mine_channels=None, food_
             state["mine_channels"] = mine_channels
             state["mine_checked"] = ""
         elif watching == "food":
-            state.update(food_scanned=0, food_total=0, food_loop=1, food_loops=food_loops)
+            state.update(food_scanned=0, food_total=0, food_loop=1, food_loops=food_loops,
+                         food_optimize=food_optimize)
         elif watching == "dungeons":
             state.update(dungeon_targets=dungeon_targets, dungeon_claim_rewards=dungeon_claim_rewards)
     else:
@@ -507,12 +509,15 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply({"error": "请在控制台明确选择消耗体力采集金矿。"}, 400)
                 start(watching="gold")
             elif self.path == "/api/food":
-                if data.get("map") != state["food_map"] or data.keys() - {"map", "loops"}:
+                if data.get("map") != state["food_map"] or data.keys() - {"map", "loops", "optimize"}:
                     return self.reply({"error": "请选择伊格尼斯采集食材。"}, 400)
                 loops = data.get("loops", 1)
                 if type(loops) is not int or not 1 <= loops <= 999:
                     return self.reply({"error": "食材循环次数须为 1 至 999 的整数。"}, 400)
-                start(watching="food", food_loops=loops)
+                optimize = data.get("optimize", False)
+                if not isinstance(optimize, bool):
+                    return self.reply({"error": "请检查食材优化搜索选项。"}, 400)
+                start(watching="food", food_loops=loops, food_optimize=optimize)
             elif self.path == "/api/dungeons":
                 items = data.get("targets")
                 if (data.keys() - {"targets", "claim_rewards"} or not isinstance(items, list)

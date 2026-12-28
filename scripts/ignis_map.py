@@ -1,6 +1,7 @@
 """伊格尼斯 540×960 地图。总览白框表示视野，右上角坐标只表示人物。"""
 
 import logging
+from math import dist
 
 import cv2
 import numpy as np
@@ -13,6 +14,7 @@ from weekly_mines import CHANNELS, in_channel
 
 
 # 最小缩放的实机总览，每格 8 像素。以游戏格子中心换算，Y 向北递增。
+ORIGIN_X, ORIGIN_Y, CELL = 24, 1814, 8
 X_MIN, X_MAX = 10, 333
 Y_MIN, Y_MAX = 10, 188
 logger = logging.getLogger("assistant.food")
@@ -71,8 +73,8 @@ def atlas_image():
 
 def scan_route(atlas):
     # 三种地形的浅色区域可以通行。把被地名遮住的小间隙连起来，保留边缘一格。
-    xs = 24 + 8 * np.arange(X_MIN, X_MAX + 1)
-    ys = 1814 - 8 * np.arange(Y_MAX, Y_MIN - 1, -1)
+    xs = ORIGIN_X + CELL * np.arange(X_MIN, X_MAX + 1)
+    ys = ORIGIN_Y - CELL * np.arange(Y_MAX, Y_MIN - 1, -1)
     land = atlas[ys[:, None], xs].astype(int)
     mask = np.zeros(land.shape[:2], np.uint8)
     for color in ((227, 199, 178), (105, 90, 144), (166, 146, 142)):
@@ -86,6 +88,30 @@ def scan_route(atlas):
         line = [(int(xs[col]) + 12, int(ys[row]) + 20)
                 for col in range(0, len(xs), 4) if strip[col:col + 4].any()]
         route.extend(reversed(line) if row // 5 % 2 else line)
+    return route
+
+
+def optimized_route(points):
+    # 从北到南合并。限制整组的跨度，避免一串相邻点连成超出单屏的长条。
+    # 人物停下的位置会偏离食材，横纵各留在中心 ±1.5 格内，避开地图边缘的按钮。
+    groups = []
+    for x, y in sorted(points, key=lambda p: (-p[1], p[0])):
+        for i, (left, right, top, _) in enumerate(groups):
+            left, right = min(x, left), max(x, right)
+            if right - left <= 3 and top - y <= 3:
+                groups[i] = left, right, top, y
+                break
+        else:
+            groups.append((x, x, y, y))
+
+    # 在底图上保留半格精度。先查最北一组，之后就近选取视野，减少长距离拖图。
+    centers = [(ORIGIN_X + (left + right) * CELL // 2, ORIGIN_Y - (top + bottom) * CELL // 2)
+               for left, right, top, bottom in groups]
+    route = []
+    while centers:
+        point = min(centers, key=lambda p: dist(route[-1], p)) if route else centers[0]
+        route.append(point)
+        centers.remove(point)
     return route
 
 

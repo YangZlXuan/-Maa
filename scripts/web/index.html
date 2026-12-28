@@ -203,6 +203,10 @@
     <label for="foodLoops">循环次数</label>
     <input id="foodLoops" class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-describedby="loopHint">
     <small id="loopHint">请输入 1 到 999 之间的整数</small>
+    <label class="optimize-setting">优化搜索
+      <input id="foodOptimize" type="checkbox" role="switch" aria-describedby="optimizeHint">
+    </label>
+    <small id="optimizeHint">只查 0、1 号采集过的区域，可能漏掉新位置。</small>
     <p id="foodNote">每轮沿路线采集冰冻海虾、火龙果、冰晶果和宝石。四种采集物都达到上限后提前结束。</p>
     <div class="food-actions">
       <button id="foodCancel">取消</button>

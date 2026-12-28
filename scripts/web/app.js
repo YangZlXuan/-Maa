@@ -154,7 +154,7 @@ function render() {
     restarting ? "重启游戏中 · " + (logs.at(-1)?.message || "正在恢复连接") :
     recovering ? `正在恢复（第 ${state.recovery}/3 次），详见运行日志` :
     state.slime_status === "fighting" ? "正在优先攻击星光史莱姆，请稍候…" :
-    active && food ? `${mapName} · ${round} · ${total ? `已扫描 ${completed} / ${total} 个视野` : "正在定位地图边界…"}` :
+    active && food ? `${mapName} · ${state.food_optimize ? "优化搜索 · " : ""}${round} · ${total ? `已扫描 ${completed} / ${total} 个视野` : "正在定位地图边界…"}` :
     active && gold ? (total ? `采集金矿 · 已完成 ${completed} / ${total} 次` : "正在确认金矿采集次数…") :
     active && mines ? (channels ? `常驻界域，每分钟检查${channels}` : "仅监视界域频道的大矿分享") :
     mines && phase === "done" ? "已达到每周采集上限，监视结束。" :
@@ -181,6 +181,9 @@ async function refresh() {
     // 空闲期间保留本页选择，监视时显示服务端实际检查的频道。
     if (!state || (data.watching === "mines" && ["running", "stopping"].includes(data.phase))) {
       for (const item of mineChoices) item.checked = data.mine_channels.includes(item.value);
+    }
+    if (!state || (data.watching === "food" && ["running", "stopping"].includes(data.phase))) {
+      $("foodOptimize").checked = Boolean(data.food_optimize);
     }
     // 独立采集和大矿监视不会改动本页的任务选择。
     if (!data.watching && (!state || data.phase === "running" || data.phase === "stopping" ||
@@ -249,7 +252,9 @@ $("foodCancel").onclick = () => $("foodDialog").close();
 $("foodStart").onclick = () => {
   if (!$("foodLoops").validity.valid) return;
   $("foodDialog").close();
-  return send("food", { map: $("foodMap").value, loops: $("foodLoops").valueAsNumber });
+  const data = { map: $("foodMap").value, loops: $("foodLoops").valueAsNumber };
+  if ($("foodOptimize").checked) data.optimize = true;
+  return send("food", data);
 };
 $("mines").onchange = () => {
   if (!$("mines").checked) return send("stop");

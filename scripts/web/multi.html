@@ -103,10 +103,13 @@
             <label><input type="checkbox" value="guild" checked>公会</label>
             <label><input type="checkbox" value="private" checked>私聊</label>
           </div>
-          <label class="loop-setting" hidden>循环次数
-            <input class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-label="循环次数">
-            <span>1–999 轮</span>
-          </label>
+          <div class="loop-setting" hidden>
+            <label>循环次数
+              <input class="food-loops" type="number" inputmode="numeric" min="1" max="999" step="1" required value="1" aria-label="循环次数">
+              <span>1–999 轮</span>
+            </label>
+            <label>优化搜索<input class="food-optimize" type="checkbox" role="switch"></label>
+          </div>
           <div class="dungeon-setting" hidden>
             <button type="button" aria-haspopup="dialog">选择副本</button>
             <span></span>
