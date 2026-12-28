@@ -79,18 +79,18 @@ def gather(tasker, engine, kind, box, stop, report, count):
     while task_time() < deadline:
         check_stop(stop, 0.12)
         frame = capture(tasker.controller)
-        # 食材已经点过。邀请期间只读上方短暂的掉落提示，不处理传送或奇遇。
-        invited = ignis_map.team_invite(tasker, frame)
+        # 食材已经点过。遮挡期间只读上方短暂的掉落提示，不处理传送或奇遇。
+        blocked = ignis_map.blocking_notice(tasker, frame)
         if not on_map(tasker, frame):
-            if not invited and ignis_map.dismiss_teleport(tasker, frame, stop) is not None:
+            if not blocked and ignis_map.dismiss_teleport(tasker, frame, stop) is not None:
                 report("food", "running", count, "误点建筑，已取消传送，继续扫描食材。")
                 return count, "传送"
             continue  # 跨区寻路时有短暂的黑屏和载入画面。
-        slime = None if invited else slime_target(tasker, frame)
+        slime = None if blocked else slime_target(tasker, frame)
         # 奇遇和落袋提示可能同时出现，保存触发帧的时间、坐标供战后核对。
         stamp = time.strftime("%Y-%m-%d %H:%M:%S")
         if slime:
-            fight_slime(tasker, slime, stop, report, wait_for_invite=ignis_map.wait_for_invite)
+            fight_slime(tasker, slime, stop, report, wait_for_clear=ignis_map.wait_for_clear)
         reward = result(engine, frame, kind)
         if reward == "上限":
             report("food", "running", count, f"{kind}已达到采集上限，本次任务后续跳过这一类。")
@@ -141,7 +141,7 @@ def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
                 raise SystemExit("未确认伊格尼斯地图，停止食材扫描。")
             slime = slime_target(tasker, frame)
             if slime:
-                frame = fight_slime(tasker, slime, stop, report, wait_for_invite=ignis_map.wait_for_invite)
+                frame = fight_slime(tasker, slime, stop, report, wait_for_clear=ignis_map.wait_for_clear)
                 previous = None
             # 每隔一段用总览重新校正一次，限制滑动惯性的累积偏差。
             if index % 8 == 0:
@@ -154,7 +154,7 @@ def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
                     raise SystemExit("食材扫描途中离开地图，已停止。")
                 slime = slime_target(tasker, frame)
                 if slime:
-                    frame = fight_slime(tasker, slime, stop, report, wait_for_invite=ignis_map.wait_for_invite)
+                    frame = fight_slime(tasker, slime, stop, report, wait_for_clear=ignis_map.wait_for_clear)
                     frame = ignis_map.locate(tasker, atlas, frame, point, stop)
                     continue
                 visible = [(k, b) for k, b in targets(tasker, frame) if k not in limited]
@@ -173,7 +173,7 @@ def run(tasker, report, stop, *, loops=1, scanned=0, skipped=0,
             if frame is None:
                 skipped += 1
                 previous = None
-                report("food", "running", count, f"第 {index} 个视野被建筑或图标遮挡，已避开传送，继续下一处。")
+                report("food", "running", count, f"第 {index} 个视野无法确认位置，已跳过，下一处重新定位。")
                 frame = ignis_map.map_frame(tasker, stop)
             if index % 50 == 0:
                 logger.info("伊格尼斯第 %d/%d 轮扫描进度 %d/%d 采集=%d 遮挡=%d",

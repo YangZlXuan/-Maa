@@ -160,25 +160,25 @@ def slime_target(tasker, frame):
     return None
 
 
-def fight_slime(tasker, box, stop_event, report, *, wait_for_invite=None):
+def fight_slime(tasker, box, stop_event, report, *, wait_for_clear=None):
     # 只点一次，角色会自动寻路攻击。打完后再恢复原任务。
     check_stop(stop_event)
     report("slime", "fighting", 0, "发现星光史莱姆，优先攻击。")
     # 已接管奇遇后即使原任务停止，也要先完成这一次点击。
     click(tasker, box, delay=0)
-    return wait_for_slime(tasker, stop_event, report, wait_for_invite=wait_for_invite)
+    return wait_for_slime(tasker, stop_event, report, wait_for_clear=wait_for_clear)
 
 
-def wait_for_slime(tasker, stop_event, report, *, wait_for_invite=None):
+def wait_for_slime(tasker, stop_event, report, *, wait_for_clear=None):
     check_stop(stop_event, 2)
     deadline = monotonic() + 60
     started = closed = False
     while monotonic() < deadline:
         check_stop(stop_event, 0.25)
         frame = capture(tasker.controller)
-        # 食材采集时，邀请条可能恰好盖住“开始战斗”。其他任务沿用原流程。
-        if wait_for_invite is not None:
-            frame, paused = wait_for_invite(tasker, frame, stop_event)
+        # 食材采集时，先等邀请条或游戏重连提示消失，避免误点战斗按钮。
+        if wait_for_clear is not None:
+            frame, paused = wait_for_clear(tasker, frame, stop_event)
             deadline += paused
         if on_map(tasker, frame) and not slime_target(tasker, frame):
             report("slime", "watching", 0, "已回到地图，继续自动守候。")

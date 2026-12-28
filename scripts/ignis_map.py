@@ -18,26 +18,47 @@ Y_MIN, Y_MAX = 10, 188
 logger = logging.getLogger("assistant.food")
 
 
-def team_invite(tasker, frame):
+def blocking_notice(tasker, frame):
+    # 游戏重连时只有屏幕中央被遮住，四角的地图按钮仍能匹配。
+    if recognize(tasker, frame, "food_reconnecting", (190, 444, 160, 72)).hit:
+        return "正在重连"
     # 只认左侧邀请条上成对的“拒绝 / 同意”，不使用头像、昵称或副本名。
-    return recognize(tasker, frame, "food_team_invite", (0, 420, 340, 360), threshold=0.88).hit
+    if recognize(tasker, frame, "food_team_invite", (0, 420, 340, 360), threshold=0.88).hit:
+        return "组队邀请"
+    return ""
 
 
-def wait_for_invite(tasker, frame, stop):
-    """邀请自行消失后返回新画面和暂停时长，不对邀请执行任何操作。"""
-    if not team_invite(tasker, frame):
+def wait_for_clear(tasker, frame, stop, *, positioning=False):
+    """只观察遮挡是否消失，返回新画面和暂停时长。定位失效时沿用跳过视野的流程。"""
+    notice = blocking_notice(tasker, frame)
+    if not notice:
         return frame, 0
-    logger.info("食材采集遇到组队邀请，等待邀请自行消失。")
+    logger.info("食材采集遇到「%s」，暂停操作。", notice)
     start = monotonic()
+    reconnect_start = None
     while True:
+        if notice == "正在重连" and reconnect_start is None:
+            reconnect_start = monotonic()
+        if not notice:
+            if not positioning or reconnect_start is None:
+                break
+            # 重连后可能先黑屏再回到角色身边。只有总览可重新对齐，不能沿用断线前的滑动位置。
+            if on_map(tasker, frame):
+                logger.info("游戏重连后回到地图，跳过未确认的视野，下一处重新定位。")
+                frame = None
+                break
+            if overview(tasker, frame):
+                break
+        if reconnect_start is not None and monotonic() - reconnect_start >= 60:
+            raise SystemExit("游戏重连后 60 秒内未恢复可用画面，已停止食材采集。")
         check_stop(stop, 0.5)
         frame = capture(tasker.controller)
-        if not team_invite(tasker, frame):
-            return frame, monotonic() - start
+        notice = blocking_notice(tasker, frame)
+    return frame, monotonic() - start
 
 
-def map_frame(tasker, stop):
-    frame, _ = wait_for_invite(tasker, capture(tasker.controller), stop)
+def map_frame(tasker, stop, *, positioning=False):
+    frame, _ = wait_for_clear(tasker, capture(tasker.controller), stop, positioning=positioning)
     return frame
 
 
@@ -74,7 +95,7 @@ def overview(tasker, frame):
                 and recognize(tasker, frame, "ignis_legend", (390, 20, 145, 56)).hit))
 
 
-def close_overview(tasker, stop):
+def close_overview(tasker, stop, *, positioning=False):
     # 角色头像定位按钮会盖住左下角，即使点箭头边缘也可能跳回人物。
     # 只在已确认的伊格尼斯总览里使用 Android 返回键。
     check_stop(stop)
@@ -84,7 +105,9 @@ def close_overview(tasker, stop):
     deadline = monotonic() + 5
     check_stop(stop, 0.5)
     while (now := monotonic()) < deadline:
-        frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
+        frame, paused = wait_for_clear(tasker, capture(tasker.controller), stop, positioning=positioning)
+        if frame is None:
+            return None
         deadline += paused
         if on_map(tasker, frame) and monotonic() <= deadline:
             return frame
@@ -118,10 +141,10 @@ def enter(tasker, stop, report):
     if on_map(tasker, frame):
         slime = slime_target(tasker, frame)
         if slime:
-            fight_slime(tasker, slime, stop, report, wait_for_invite=wait_for_invite)
+            fight_slime(tasker, slime, stop, report, wait_for_clear=wait_for_clear)
         tap(tasker, Rect(68, 925, 10, 10), stop)
         frame = wait_for_map(tasker, stop, report, entering=False)
-        frame, _ = wait_for_invite(tasker, frame, stop)
+        frame, _ = wait_for_clear(tasker, frame, stop)
     if recognize(tasker, frame, "home").hit:
         # 只匹配传送门中部。右上角的红色提醒因角色而异，不应包含在模板内。
         entry = recognize(tasker, frame, "ignis_world", (428, 878, 110, 82)).box
@@ -201,20 +224,24 @@ def horizontal(tasker, stop, direction):
     x = 270 - dx // 2
     swipe(tasker, stop, (x, 448), (x + dx, 448), 370)
     check_stop(stop, 0.56)
-    return map_frame(tasker, stop)
+    return map_frame(tasker, stop, positioning=True)
 
 
 def wait_for_overview(tasker, atlas, point, stop, *, previous_distance=None):
     """每次打开或拖动后只截图，返回同一帧的总览和定位结果。"""
-    deadline = monotonic() + 5
     tx, ty = point
     after_pan = previous_distance is not None
+    # 实机拖动后曾连续掉帧，5 秒才恢复画面。只延长观察，不补拖。
+    timeout = 8 if after_pan else 5
+    deadline = monotonic() + timeout
     action = "拖动总览" if after_pan else "点击小地图"
     error = "未识别到伊格尼斯总览，停止定位。"
-    # 打开动画和拖动惯性都计入 5 秒。惯性期间底图也能匹配，但坐标仍在变化。
+    # 打开动画和拖动惯性都计入等待时间。惯性期间底图也能匹配，但坐标仍在变化。
     check_stop(stop, 1.9 if after_pan else 0.5)
     while (now := monotonic()) < deadline:
-        frame, paused = wait_for_invite(tasker, capture(tasker.controller), stop)
+        frame, paused = wait_for_clear(tasker, capture(tasker.controller), stop, positioning=True)
+        if frame is None:
+            return None
         deadline += paused
         if overview(tasker, frame) and monotonic() <= deadline:
             try:
@@ -230,7 +257,7 @@ def wait_for_overview(tasker, atlas, point, stop, *, previous_distance=None):
                 error = "未向目标区域移动，停止定位。"
         next_check = min(now + 0.3, deadline)
         check_stop(stop, max(0, next_check - monotonic()))
-    raise SystemExit(f"{action}后 5 秒内{error}")
+    raise SystemExit(f"{action}后 {timeout} 秒内{error}")
 
 
 def locate(tasker, atlas, frame, point, stop):
@@ -238,19 +265,25 @@ def locate(tasker, atlas, frame, point, stop):
     if not on_map(tasker, frame):
         raise SystemExit("食材扫描已离开地图，未继续拖动。")
     tap(tasker, Rect(439, 125, 12, 12), stop, delay=0)
-    frame, x, y = wait_for_overview(tasker, atlas, point, stop)
     tx, ty = point
     # 头像会盖住缩放滑轨的起点或终点。始终保持打开总览时的默认倍率，只在中间平移。
     # 默认倍率每格 12 像素，底图每格 8 像素。拖动含惯性，取屏幕距离的一半再重新定位。
     scale = 1.5
-    while abs(tx - x) > 123 or abs(ty - y) > 170:
+    previous_distance = None
+    while True:
+        view = wait_for_overview(tasker, atlas, point, stop, previous_distance=previous_distance)
+        if view is None:
+            return None
+        frame, x, y = view
+        if abs(tx - x) <= 123 and abs(ty - y) <= 170:
+            break
         # 两个方向按同一比例缩短。单独截断横向距离会让长斜拖偏向北侧空白区，无法定位。
         dx, dy = (tx - x) * scale / 2, (ty - y) * scale / 2
         divisor = max(1, abs(dx) / 270, abs(dy) / 398)
         dx, dy = round(dx / divisor), round(dy / divisor)
         x0, y0 = 266 + dx // 2, 455 + dy // 2
         swipe(tasker, stop, (x0, y0), (x0 - dx, y0 - dy), 480)
-        frame, x, y = wait_for_overview(tasker, atlas, point, stop, previous_distance=abs(x - tx) + abs(y - ty))
+        previous_distance = abs(x - tx) + abs(y - ty)
     px, py = round(270 + (tx - x) * scale), round(480 + (ty - y) * scale)
     column = focus_column(frame, px, py, small=False)
     if column is None:
@@ -258,7 +291,9 @@ def locate(tasker, atlas, frame, point, stop):
         return None
     px, offset = column
     tap(tasker, Rect(px - 4, py - 4, 8, 8), stop, delay=0.26)
-    frame = map_frame(tasker, stop)
+    frame = map_frame(tasker, stop, positioning=True)
+    if frame is None:
+        return None
     if not overview(tasker, frame):
         dismissed = dismiss_teleport(tasker, frame, stop)
         if dismissed is not None:
@@ -267,9 +302,9 @@ def locate(tasker, atlas, frame, point, stop):
             # 打开建筑时白框没有移动，下一视野必须重新定位，不能沿用原拖动位置。
             return None
         raise SystemExit("选取视野后出现未知界面。")
-    frame = close_overview(tasker, stop)
+    frame = close_overview(tasker, stop, positioning=True)
     for _ in range(abs(offset)):
-        if not on_map(tasker, frame) or slime_target(tasker, frame):
+        if frame is None or not on_map(tasker, frame) or slime_target(tasker, frame):
             return frame
         frame = horizontal(tasker, stop, 1 if offset > 0 else -1)
     return frame
